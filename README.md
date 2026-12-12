@@ -2,7 +2,7 @@
 
 **Author:** Kritarth  
 **License:** MIT  
-DOI | 10.5281/zenodo.25133169
+DOI|10.5281/zenodo.25133169
 A hybrid numerical-AI solver framework for high-precision (`~10^-16`) exact tensor rank decomposition and nonlinear manifold continuation over real and complex fields.
 
 ## Empirical Benchmarks (25 Identical Random Seeds per Task)
