@@ -219,3 +219,30 @@ def solve_complex_tensor(T_c, rank, bound=15.0, trials=12, steps=75):
             break
 
     return best_err, best_sol
+    class NeuroGeometricEngine:
+    """Object-oriented wrapper matching run_benchmarks.py API."""
+    def __init__(self, navigator_path="navigator_v1.pt", device=None):
+        self.navigator_path = navigator_path
+        self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    def solve_real_tensor(self, T, rank, bound=40.0, seed=42, steps=150, restart_every=50, tol=1e-12):
+        err, sol = solve_real_tensor(
+            T.to(self.device),
+            rank=rank,
+            bound=bound,
+            seed=seed,
+            steps=steps,
+            restart_every=restart_every,
+            nav_path=self.navigator_path,
+        )
+        return (err < tol), err, sol
+
+    def solve_complex_tensor(self, T_c, rank, bound=15.0, trials=12, steps=75, tol=1e-12):
+        err, sol = solve_complex_tensor(
+            T_c.to(self.device),
+            rank=rank,
+            bound=bound,
+            trials=trials,
+            steps=steps,
+        )
+        return (err < tol), err, sol
