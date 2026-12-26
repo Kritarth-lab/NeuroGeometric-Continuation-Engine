@@ -5,18 +5,24 @@
 (DOI|10.5281/zenodo.25133169)
 A hybrid numerical-AI solver framework for high-precision (`~10^-16`) exact tensor rank decomposition and nonlinear manifold continuation over real and complex fields.
 
-## Empirical Benchmarks (25 Identical Random Seeds per Task)
+## Historical benchmark claims (not yet controlled-reproduced on v4)
 
-| Optimizer | 2x2 Strassen MatMul (Rank 7) | 3x3 Permanent Tensor (Rank 4) | Overall Exact Convergence (`< 10^-12`) |
+| Optimizer (historical report) | 2x2 Strassen MatMul (Rank 7) | 3x3 Permanent Tensor (Rank 4) | Reported Exact Convergence (`< 10^-12`) |
 | :--- | :---: | :---: | :---: |
 | Standard PyTorch `Adam` | 0 / 25 (0%) | 0 / 25 (0%) | **0.0%** |
 | Standard PyTorch `L-BFGS` | 0 / 25 (0%) | 0 / 25 (0%) | **0.0%** |
-| **Neuro-Geometric Engine (v1.0)** | **23 / 25 (92%)** | **25 / 25 (100%)** | **96.0%** |
+| **Neuro-Geometric Engine (historical)** | **23 / 25 (92%)** | **25 / 25 (100%)** | **96.0%** |
+
+> These are historical, author-reported measurements. The original benchmark does not enforce
+> identical initial parameter vectors and equivalent evaluation budgets across methods. Do not
+> interpret the table as a controlled superiority result. Use `benchmark_fair.py` for the
+> matched-initialization comparison; publish its JSON output alongside hardware, software
+> versions, command line and all seed-level results.
 ## v2.0.0 Complex Quantum Hypergraph Discovery (`~10⁻¹⁶` Exactness)
 
-Using complex Riemannian spheres (`complex128`) and singularity deflation, the engine discovered an explicit, machine-verified minimal-rank product decomposition for the 7-qubit projective Fano-plane (`PG(2,2)`) 3-uniform hypergraph state:
+Using complex Riemannian spheres (`complex128`) and singularity deflation, the engine produced an explicit numerical rank-10 product decomposition for the 7-qubit projective Fano-plane (`PG(2,2)`) 3-uniform hypergraph state:
 
-* **7-Qubit Fano-Plane Hypergraph State $|H_{\text{Fano7}}\rangle$ (128 amplitudes, 7 overlapping `CCZ` gates):** Compressed **12.8×** down to **Exact Complex Tensor Rank 10** (`Worst Entrywise Error = 2.513e-16` across all 128 computational basis states; saved in `fano7_rank10_exact.pt`), improving upon naive (128) and bipartitioned (16) product-rank bounds, with a sharp lower-bound cliff at Rank 9 (`0.2553`).
+* **7-Qubit Fano-Plane Hypergraph State $|H_{\text{Fano7}}\rangle$ (128 amplitudes, 7 overlapping `CCZ` gates):** Compressed **12.8×** to a **rank-10 reconstruction** (`Worst Entrywise Error = 2.513e-16` across all 128 computational basis states; saved in `fano7_rank10_exact.pt`). The reported rank-9 search residual (`0.2553`) is a numerical optimization result, not a proof of a rank-10 lower bound.
 * **6-Qubit Cyclic 3-Uniform Hypergraph State (64 amplitudes, 6 overlapping `CCZ` gates):** Compressed **8×** down to **Exact Complex Tensor Rank 8** (`9.011e-16` residual).
 * **Asymmetric 5-Qubit & 6-Qubit Coupled `CCZ+CZ` Hypergraph States:** Compressed to **Complex Rank 5** (`1.951e-16` max error) and **Complex Rank 6** (`1.287e-16` max error).
 What's New in v3.0.0 (DOI: 10.5281/zenodo.25133169)
@@ -31,6 +37,27 @@ Complex 4×4×4 Quaternion Multiplication Rank-7 decomposition (quaternion_rank7
 pip install -r requirements.txt
 python run_benchmarks.py
 ```
+
+## Controlled benchmark (development branch)
+
+```bash
+python benchmark_fair.py --seeds 5 --steps 100 --output benchmark_fair_results.json
+```
+
+The v4 harness compares NGMD, an NGMD no-navigator ablation, fixed LM, Adam and L-BFGS.
+For each problem and seed, all methods start from the same parameter vector. Baselines are
+given a residual-call budget calibrated from the full NGMD run. The report includes
+per-seed residual error, residual-function calls, Jacobian calls and wall time. This is a
+transparent numerical comparison, not a strict FLOP-equivalence claim.
+
+## Verification language
+
+A reconstruction with residual near machine precision demonstrates a numerical **upper
+bound** on the relevant rank. A failed lower-rank optimization run is not a lower-bound
+proof. Claims of exact or minimal rank require an independent mathematical lower-bound
+certificate (or a separately validated proof) in addition to reconstruction verification.
+The included tensor reconstruction verifier checks the supplied factors against the target;
+it does not establish minimality.
 
 ## Acknowledgments
 Code implementation and boilerplate structuring were assisted by AI tooling; all architectural synthesis, experimental design, benchmark runs, and mathematical verification were conducted by the author.
