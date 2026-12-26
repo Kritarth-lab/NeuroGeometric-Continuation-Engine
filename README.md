@@ -74,6 +74,23 @@ middle-catalecticant signature diagnostic. It includes the Fermat rank-3 control
 rational seven-term identity for the literature rank-7 quartic \(xyz(x+y+z)\), and a hyperbolic BBO quartic for which the literature proves a real-rank lower bound of at least 7; the numeric seven-term fit is not an exact upper-bound certificate. The numerical search still does not prove minimality
 or certify a new rank-8 example.
 
+## Exact projective-cycle rank-seven scout
+
+The separate `projective_cycle_rank7_scout.py` implements an exact-rational version of the
+projective-cycle construction in De Paris (Geometry 2026), Remarks 1–3 and Proposition 1.
+It peels one fourth power, builds the three projective maps, searches rational fixed points,
+recovers six additional powers, and verifies the full seven-term identity with exact
+`Fraction` arithmetic. It accepts explicit 15-coefficient quartics and rational direction
+frames, with a bounded deterministic small-integer frame search helper.
+
+This is a **rational-real candidate generator**, not a general real Waring-rank solver. The
+paper states its result over an algebraically closed field; this implementation imposes the
+stricter requirements of rational fixed points and rational real roots. A successful result
+proves real Waring rank at most 7 for that quartic only. It proves neither exact rank 7 nor
+any lower bound. Failed searches do not imply rank 8. See
+[PROJECTIVE_CYCLE_RANK7_SCOUT.md](PROJECTIVE_CYCLE_RANK7_SCOUT.md) for the precise scope,
+API, exact verification protocol and limitations.
+
 ## Hyperbolic rank-8 lower-bound search
 
 `hyperbolic_quartic_sweep.py` samples
