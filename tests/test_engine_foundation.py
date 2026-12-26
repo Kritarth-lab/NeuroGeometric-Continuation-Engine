@@ -13,6 +13,7 @@ from neuro_geometric_engine import (
     damped_least_squares,
     load_navigator,
     initialize_real_parameters,
+    solve_complex_tensor,
     solve_real_tensor,
 )
 
@@ -148,6 +149,22 @@ class FoundationTests(unittest.TestCase):
         self.assertLess(error, 1e-14)
         self.assertTrue(torch.allclose(reconstructed, target, atol=1e-14, rtol=1e-14))
         self.assertTrue(diagnostics["finite"])
+
+    def test_complex_solver_smoke_and_rng_isolation(self):
+        target = torch.zeros((2, 2), dtype=torch.complex128)
+        state_before = torch.random.get_rng_state().clone()
+        error, solution, diagnostics = solve_complex_tensor(
+            target, rank=1, bound=None, trials=1, steps=1,
+            return_diagnostics=True,
+        )
+        state_after = torch.random.get_rng_state()
+        self.assertTrue(torch.equal(state_before, state_after))
+        self.assertTrue(torch.isfinite(torch.tensor(error)))
+        factors, weights = solution
+        self.assertEqual(len(factors), 2)
+        self.assertTrue(torch.isfinite(weights).all())
+        self.assertGreater(diagnostics["residual_evaluations"], 0)
+        self.assertGreaterEqual(diagnostics["jacobian_evaluations"], 1)
 
     def test_zero_real_tensor_uses_backward_compatible_return(self):
         target = torch.zeros((2, 2, 2), dtype=torch.float64)
