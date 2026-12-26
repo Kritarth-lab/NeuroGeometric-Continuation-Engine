@@ -464,6 +464,34 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(diagnostics["ghost_count_peak"], 0)
         self.assertTrue(all(item["ghost_count"] == 0 for item in diagnostics["policy_trace"]))
 
+    def test_stalled_solver_activates_conservative_restart_and_ghost_path(self):
+        target = torch.ones((2, 2, 2), dtype=torch.float64)
+        initial = initialize_real_parameters(target, rank=1, seed=712)
+
+        def reject_every_trial(parameters, direction, residual_fn, current_error, **kwargs):
+            return parameters, current_error, False
+
+        with patch("neuro_geometric_engine._line_search", side_effect=reject_every_trial):
+            _, _, diagnostics = solve_real_tensor(
+                target,
+                rank=1,
+                steps=12,
+                restart_every=10,
+                nav_path=None,
+                initial_parameters=initial,
+                return_diagnostics=True,
+                use_deflation=True,
+                use_restarts=True,
+            )
+
+        self.assertEqual(diagnostics["restarts"], 1)
+        self.assertEqual(len(diagnostics["restart_events"]), 1)
+        self.assertGreaterEqual(diagnostics["restart_events"][0]["stall_count"], 5)
+        self.assertTrue(diagnostics["restart_events"][0]["ghost_added"])
+        self.assertEqual(diagnostics["ghost_count_peak"], 1)
+        self.assertGreater(diagnostics["deflation_active_steps"], 0)
+        self.assertTrue(any(item["ghost_count"] == 1 for item in diagnostics["policy_trace"]))
+
     def test_ghost_repulsion_changes_the_damped_step_when_ghost_exists(self):
         point = torch.zeros(2, dtype=torch.float64)
         ghost = torch.tensor([1.0, 0.0], dtype=torch.float64)
