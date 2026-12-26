@@ -12,6 +12,8 @@ from waring_ternary_quartic import (
     fermat_ternary_quartic,
     initialize_waring_parameters,
     numerical_catalecticant_signature,
+    verify_exact_xyz_line_product_rank7_control,
+    xyz_line_product_ternary_quartic,
     quartic_coefficients_from_decomposition,
     solve_real_ternary_quartic,
     verify_exact_rational_ternary_quartic,
@@ -128,6 +130,33 @@ class FoundationTests(unittest.TestCase):
             [8],
         )
         self.assertTrue(rational["exact_match"])
+
+    def test_literature_rank7_quartic_has_exact_rational_certificate(self):
+        report = verify_exact_xyz_line_product_rank7_control()
+        self.assertTrue(report["exact_match"])
+        self.assertEqual(report["rank_terms"], 7)
+        self.assertEqual(report["max_abs_residual"], 0)
+        self.assertTrue(all(value == 0 for value in report["residual_coefficients"]))
+
+    def test_real_waring_solver_reconstructs_exact_rank7_control_from_seeded_identity(self):
+        target = xyz_line_product_ternary_quartic()
+        raw_forms = torch.tensor(
+            [[1.,0.,0.],[0.,1.,0.],[0.,0.,1.],[1.,1.,0.],
+             [1.,0.,1.],[0.,1.,1.],[1.,1.,1.]],
+            dtype=torch.float64,
+        )
+        raw_weights = torch.tensor(
+            [1/12,1/12,1/12,-(2.0**2)/12,-(2.0**2)/12,-(2.0**2)/12,(3.0**2)/12],
+            dtype=torch.float64,
+        )
+        initial = torch.cat((raw_forms.reshape(-1), raw_weights))
+        error, forms, weights, diagnostics = solve_real_ternary_quartic(
+            target, rank=7, trials=1, steps=2, initial_parameters=initial
+        )
+        report = verify_ternary_quartic_decomposition(target, forms, weights)
+        self.assertLess(error, 1e-12)
+        self.assertTrue(report["passed"])
+        self.assertTrue(diagnostics["independent_verifier_passed"])
 
     def test_waring_coefficient_map_has_finite_gradients_and_rejects_complex_inputs(self):
         forms = torch.randn(4, 3, dtype=torch.float64, requires_grad=True)
