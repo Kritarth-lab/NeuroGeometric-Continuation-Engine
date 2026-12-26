@@ -393,7 +393,7 @@ class FoundationTests(unittest.TestCase):
         )
         self.assertEqual(
             {row["method"] for row in rows},
-            {"NGMD-full", "NGMD-no-navigator", "NGMD-plain-LM", "Fixed-LM", "Adam", "L-BFGS"},
+            {"NGMD-full", "NGMD-no-navigator", "NGMD-no-deflation", "NGMD-plain-LM", "Fixed-LM", "Adam", "L-BFGS"},
         )
         for row in rows:
             self.assertLess(float(row["error"]), 1e-14)
