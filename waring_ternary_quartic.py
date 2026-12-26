@@ -12,6 +12,9 @@ import math
 from typing import Dict, Iterable, Sequence, Tuple
 
 import torch
+from torch.func import jacrev
+
+from neuro_geometric_engine import damped_least_squares
 
 TERNARY_QUARTIC_EXPONENTS: Tuple[Tuple[int, int, int], ...] = tuple(
     (a, b, 4 - a - b)
@@ -201,6 +204,217 @@ def numerical_catalecticant_signature(
     }
 
 
+def initialize_waring_parameters(
+    target_coefficients: torch.Tensor,
+    rank: int,
+    seed: int = 42,
+    *,
+    generator: torch.Generator | None = None,
+) -> torch.Tensor:
+    """Deterministically initialize 3 coordinates per linear form plus R real weights."""
+    target = torch.as_tensor(target_coefficients, dtype=torch.float64).reshape(-1)
+    if target.numel() != 15 or int(rank) < 1:
+        raise ValueError("Expected 15 target coefficients and a positive rank.")
+    if not torch.isfinite(target).all():
+        raise ValueError("target_coefficients must be finite.")
+    if generator is None:
+        generator = torch.Generator(device=target.device)
+    generator.manual_seed(int(seed))
+    forms = torch.randn(
+        (int(rank), 3), dtype=torch.float64, device=target.device, generator=generator
+    )
+    scale = max(float(torch.linalg.vector_norm(target).item()) / int(rank), 1e-3)
+    weights = scale * torch.randn(
+        int(rank), dtype=torch.float64, device=target.device, generator=generator
+    )
+    return torch.cat((forms.reshape(-1), weights))
+
+
+def solve_real_ternary_quartic(
+    target_coefficients: torch.Tensor,
+    rank: int,
+    *,
+    trials: int = 8,
+    steps: int = 120,
+    seed: int = 42,
+    initial_parameters: torch.Tensor | None = None,
+    damping: float = 1e-3,
+    lm_method: str = "svd",
+    tolerance: float = 1e-12,
+) -> Tuple[float, torch.Tensor, torch.Tensor, Dict[str, object]]:
+    """Search for a real symmetric Waring decomposition of a ternary quartic.
+
+    The optimization parameterization has 3R raw linear-form coordinates and R
+    unrestricted real weights. Each linear form is normalized to the unit sphere
+    inside the residual map, fixing the scale gauge while retaining signed weights.
+    The returned factors are independently checked by verify_ternary_quartic_decomposition.
+
+    This is a numerical candidate search, not a lower-bound or minimality proof.
+    """
+    target = torch.as_tensor(target_coefficients, dtype=torch.float64).reshape(-1)
+    if target.numel() != 15:
+        raise ValueError("target_coefficients must contain exactly 15 monomial coefficients.")
+    if not torch.isfinite(target).all():
+        raise ValueError("target_coefficients must be finite.")
+    if int(rank) < 1 or int(trials) < 1 or int(steps) < 1:
+        raise ValueError("rank, trials and steps must be positive.")
+    if float(damping) <= 0 or float(tolerance) <= 0:
+        raise ValueError("damping and tolerance must be positive.")
+    if lm_method.lower() not in {"svd", "qr", "normal"}:
+        raise ValueError("lm_method must be svd, qr or normal.")
+
+    rank = int(rank)
+    expected = 4 * rank
+    generator = torch.Generator(device=target.device)
+    residual_evaluations = 0
+    jacobian_evaluations = 0
+    accepted_steps = 0
+    rejected_steps = 0
+    trial_errors = []
+    best_error = float("inf")
+    best_parameters = None
+    stop_reason = "maximum_trials"
+
+    def unpack(parameters):
+        raw_forms = parameters[: 3 * rank].reshape(rank, 3)
+        norms = torch.linalg.vector_norm(raw_forms, dim=1, keepdim=True).clamp_min(1e-12)
+        forms = raw_forms / norms
+        weights = parameters[3 * rank :]
+        return forms, weights
+
+    def residual_fn(parameters):
+        nonlocal residual_evaluations
+        residual_evaluations += 1
+        forms, weights = unpack(parameters)
+        return _quartic_coefficients_unchecked(forms, weights) - target
+
+    jacobian_fn = jacrev(residual_fn)
+
+    for trial in range(int(trials)):
+        if trial == 0 and initial_parameters is not None:
+            if not torch.is_tensor(initial_parameters) or initial_parameters.numel() != expected:
+                raise ValueError(f"initial_parameters must contain exactly {expected} values.")
+            parameters = initial_parameters.to(
+                dtype=torch.float64, device=target.device
+            ).reshape(-1).detach().clone()
+            if not torch.isfinite(parameters).all():
+                raise ValueError("initial_parameters must be finite.")
+        else:
+            parameters = initialize_waring_parameters(
+                target, rank, seed=seed + 104729 * trial, generator=generator
+            )
+
+        local_damping = float(damping)
+        local_best = float("inf")
+        local_best_parameters = parameters.detach().clone()
+        for _ in range(int(steps)):
+            residual = residual_fn(parameters)
+            error = float(torch.linalg.vector_norm(residual).item())
+            if not math.isfinite(error):
+                rejected_steps += 1
+                break
+            if error < local_best:
+                local_best = error
+                local_best_parameters = parameters.detach().clone()
+            if error < float(tolerance):
+                stop_reason = "tolerance_reached"
+                break
+
+            J = jacobian_fn(parameters)
+            jacobian_evaluations += 1
+            direction = damped_least_squares(
+                J, residual, local_damping, method=lm_method
+            )
+
+            accepted = False
+            scale = 1.0
+            for _ in range(12):
+                candidate = parameters + scale * direction
+                if torch.isfinite(candidate).all():
+                    candidate_residual = residual_fn(candidate)
+                    candidate_error = float(torch.linalg.vector_norm(candidate_residual).item())
+                    if math.isfinite(candidate_error) and candidate_error < error:
+                        parameters = candidate
+                        accepted = True
+                        accepted_steps += 1
+                        if candidate_error < local_best:
+                            local_best = candidate_error
+                            local_best_parameters = candidate.detach().clone()
+                        break
+                scale *= 0.5
+
+            if accepted:
+                local_damping = max(1e-14, local_damping * 0.5)
+            else:
+                rejected_steps += 1
+                local_damping = min(1e8, local_damping * 10.0)
+                if local_damping >= 1e8:
+                    break
+
+        # Damped least-squares polish on the best iterate from this trial.
+        parameters = local_best_parameters.clone()
+        for _ in range(20):
+            residual = residual_fn(parameters)
+            error = float(torch.linalg.vector_norm(residual).item())
+            if error < float(tolerance):
+                break
+            J = jacobian_fn(parameters)
+            jacobian_evaluations += 1
+            direction = damped_least_squares(J, residual, 1e-13, method=lm_method)
+            accepted = False
+            scale = 1.0
+            for _ in range(12):
+                candidate = parameters + scale * direction
+                if torch.isfinite(candidate).all():
+                    candidate_residual = residual_fn(candidate)
+                    candidate_error = float(torch.linalg.vector_norm(candidate_residual).item())
+                    if math.isfinite(candidate_error) and candidate_error < error:
+                        parameters = candidate
+                        accepted = True
+                        accepted_steps += 1
+                        if candidate_error < local_best:
+                            local_best = candidate_error
+                            local_best_parameters = candidate.detach().clone()
+                        break
+                scale *= 0.5
+            if not accepted:
+                rejected_steps += 1
+                break
+
+        trial_errors.append(float(local_best))
+        if local_best < best_error:
+            best_error = float(local_best)
+            best_parameters = local_best_parameters.clone()
+        if best_error < float(tolerance):
+            stop_reason = "tolerance_reached"
+            break
+
+    if best_parameters is None:
+        raise RuntimeError("Waring solver did not produce a finite candidate.")
+    forms, weights = unpack(best_parameters)
+    independent_report = verify_ternary_quartic_decomposition(
+        target, forms, weights, atol=float(tolerance), rtol=float(tolerance)
+    )
+    diagnostics: Dict[str, object] = {
+        "solver": "real-ternary-quartic-waring",
+        "rank_terms": rank,
+        "trials_requested": int(trials),
+        "trials_completed": len(trial_errors),
+        "trial_errors": trial_errors,
+        "residual_evaluations": residual_evaluations,
+        "jacobian_evaluations": jacobian_evaluations,
+        "accepted_steps": accepted_steps,
+        "rejected_steps": rejected_steps,
+        "best_error": float(best_error),
+        "stop_reason": stop_reason,
+        "independent_verifier_passed": bool(independent_report["passed"]),
+        "independent_max_abs_error": float(independent_report["max_abs_error"]),
+        "field": "real",
+        "minimality_proved": False,
+    }
+    return float(best_error), forms, weights, diagnostics
+
+
 def fermat_ternary_quartic() -> torch.Tensor:
     """Coefficient vector of x^4 + y^4 + z^4 (a known rank-3 example)."""
     return pack_ternary_quartic({
@@ -233,10 +447,12 @@ __all__ = [
     "bbo_rank7_typical_example",
     "canonicalize_waring_terms",
     "fermat_ternary_quartic",
+    "initialize_waring_parameters",
     "middle_catalecticant",
     "numerical_catalecticant_signature",
     "pack_ternary_quartic",
     "quartic_coefficients_from_decomposition",
+    "solve_real_ternary_quartic",
     "unpack_ternary_quartic",
     "verify_ternary_quartic_decomposition",
 ]
