@@ -26,6 +26,7 @@ from neuro_geometric_engine import (
     ContinuationNavigator,
     NeuroGeometricEngine,
     _LegacyNotebookNavigator,
+    _should_restart_real_tensor,
     damped_least_squares,
     deflated_gauss_newton_step,
     load_navigator,
@@ -335,6 +336,12 @@ class FoundationTests(unittest.TestCase):
             self.assertLessEqual(int(row["residual_evaluations"]), budget)
             self.assertGreaterEqual(int(row["residual_evaluations"]), 1)
             self.assertGreaterEqual(float(row["wall_seconds"]), 0.0)
+
+    def test_restart_requires_repeated_stalls_not_just_large_residual(self):
+        self.assertFalse(_should_restart_real_tensor(2.0, 0, 10))
+        self.assertFalse(_should_restart_real_tensor(2.0, 4, 10))
+        self.assertTrue(_should_restart_real_tensor(2.0, 5, 10))
+        self.assertFalse(_should_restart_real_tensor(1e-4, 10, 10))
 
     def test_solver_can_disable_deflation_and_restarts(self):
         target = torch.zeros((2, 2, 2), dtype=torch.float64)
