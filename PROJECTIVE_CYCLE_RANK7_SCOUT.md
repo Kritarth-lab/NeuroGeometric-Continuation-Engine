@@ -100,7 +100,10 @@ A failed search has even less force. In particular:
   real irrational or algebraic fixed points.
 - fixed_points_fail_real_rational_root_conditions means the rational fixed points tested did
   not meet the rational real-root and open conditions required by this implementation.
-- no_rational_candidate_found means only that the finite direction frames supplied to the
+- If the projective-cycle matrix is scalar, every projective point is fixed. The scout
+  tries a finite deterministic set of rational representatives in that special case;
+  failure of those representatives is not an exhaustive search of all rational fixed points.
+- no_rational_candidate_found means only that the finite coordinate frames supplied to the
   search did not produce a rational witness.
 - Floating-point input is rejected. Converting a decimal approximation to a Fraction would not
   certify the intended mathematical coefficients.
