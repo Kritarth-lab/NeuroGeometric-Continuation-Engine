@@ -3,6 +3,7 @@ import math
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import torch
 
@@ -37,6 +38,7 @@ from neuro_geometric_engine import (
     initialize_real_parameters,
     solve_complex_tensor,
     solve_real_tensor,
+    unpack_real,
 )
 
 
@@ -350,6 +352,81 @@ class FoundationTests(unittest.TestCase):
             self.assertLessEqual(int(row["residual_evaluations"]), budget)
             self.assertGreaterEqual(int(row["residual_evaluations"]), 1)
             self.assertGreaterEqual(float(row["wall_seconds"]), 0.0)
+
+    def test_navigator_receives_jacobian_singular_values_not_cp_weights(self):
+        class CaptureNavigator(ContinuationNavigator):
+            def __init__(self):
+                super().__init__(state_dim=8)
+                self.last_state = None
+
+            def forward(self, state):
+                self.last_state = state.detach().clone()
+                mean = torch.zeros((state.shape[0], 2), dtype=state.dtype, device=state.device)
+                return mean, torch.zeros_like(mean), torch.zeros(
+                    (state.shape[0], 1), dtype=state.dtype, device=state.device
+                )
+
+        target = torch.tensor(
+            [[[0.2, 0.7], [0.3, -0.4]], [[0.9, -0.1], [0.5, 0.6]]],
+            dtype=torch.float64,
+        )
+        initial = initialize_real_parameters(target, rank=1, seed=203)
+
+        def residual_fn(parameters):
+            U, V, W, weights = unpack_real(parameters, 1, 2, 2, 2, 40.0)
+            return (
+                torch.einsum("r,ri,rj,rk->ijk", weights, U, V, W) - target
+            ).reshape(-1)
+
+        initial_residual = residual_fn(initial)
+        initial_error = float(torch.linalg.vector_norm(initial_residual).item())
+        jacobian = torch.func.jacrev(residual_fn)(initial)
+        singular_values = torch.linalg.svdvals(jacobian)
+        normalized = singular_values / torch.max(torch.abs(singular_values)).clamp_min(1e-12)
+        expected_state = torch.tensor(
+            [[
+                math.log10(max(initial_error, 1e-300)) / 16.0,
+                1.0,
+                float(torch.mean(normalized).item()),
+                float(torch.min(normalized).item()),
+                float(torch.max(torch.abs(singular_values)).item()) / 40.0,
+                0.0,
+                1.0 if initial_error < 1e-2 else 0.0,
+                1.0 if initial_error < 1e-6 else 0.0,
+            ]],
+            dtype=torch.float64,
+        )
+
+        navigator = CaptureNavigator()
+        with patch(
+            "neuro_geometric_engine.load_navigator",
+            return_value=(navigator, "capture-test"),
+        ):
+            _, _, diagnostics = solve_real_tensor(
+                target,
+                rank=1,
+                bound=40.0,
+                steps=1,
+                restart_every=10,
+                nav_path="capture-test",
+                initial_parameters=initial,
+                return_diagnostics=True,
+                use_deflation=False,
+                use_restarts=False,
+            )
+
+        self.assertIsNotNone(navigator.last_state)
+        self.assertTrue(torch.allclose(navigator.last_state, expected_state, rtol=1e-11, atol=1e-12))
+        self.assertAlmostEqual(
+            diagnostics["policy_trace"][0]["jacobian_sigma_min"],
+            float(torch.min(singular_values).item()),
+            places=11,
+        )
+        self.assertAlmostEqual(
+            diagnostics["policy_trace"][0]["jacobian_sigma_max"],
+            float(torch.max(singular_values).item()),
+            places=11,
+        )
 
     def test_restart_requires_repeated_stalls_not_just_large_residual(self):
         self.assertFalse(_should_restart_real_tensor(2.0, 0, 10))
