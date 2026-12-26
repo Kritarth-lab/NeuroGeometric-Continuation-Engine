@@ -6,6 +6,14 @@ import unittest
 import torch
 
 from benchmark_fair import run_adam, run_case, run_fixed_lm, run_lbfgs
+from waring_ternary_quartic import (
+    bbo_rank7_typical_example,
+    canonicalize_waring_terms,
+    fermat_ternary_quartic,
+    numerical_catalecticant_signature,
+    quartic_coefficients_from_decomposition,
+    verify_ternary_quartic_decomposition,
+)
 from neuro_geometric_engine import (
     ContinuationNavigator,
     NeuroGeometricEngine,
@@ -19,6 +27,45 @@ from neuro_geometric_engine import (
 
 
 class FoundationTests(unittest.TestCase):
+    def test_ternary_quartic_fermat_reconstruction_and_independent_verifier(self):
+        target = fermat_ternary_quartic()
+        forms = torch.eye(3, dtype=torch.float64)
+        weights = torch.ones(3, dtype=torch.float64)
+        expanded = quartic_coefficients_from_decomposition(forms, weights)
+        self.assertTrue(torch.allclose(expanded, target, atol=1e-14, rtol=1e-14))
+        report = verify_ternary_quartic_decomposition(target, forms, weights)
+        self.assertTrue(report["passed"])
+        self.assertEqual(report["rank_terms"], 3)
+        self.assertLess(report["max_abs_error"], 1e-14)
+
+    def test_waring_gauge_normalization_preserves_quartic(self):
+        target = fermat_ternary_quartic()
+        forms = torch.tensor(
+            [[2.0, 0.0, 0.0], [0.0, 3.0, 0.0], [0.0, 0.0, 4.0]],
+            dtype=torch.float64,
+        )
+        weights = torch.tensor([1.0 / 16.0, 1.0 / 81.0, 1.0 / 256.0], dtype=torch.float64)
+        normalized_forms, normalized_weights = canonicalize_waring_terms(forms, weights)
+        self.assertTrue(torch.allclose(normalized_forms, torch.eye(3, dtype=torch.float64)))
+        self.assertTrue(torch.allclose(normalized_weights, torch.ones(3, dtype=torch.float64)))
+        report = verify_ternary_quartic_decomposition(target, normalized_forms, normalized_weights)
+        self.assertTrue(report["passed"])
+
+    def test_negative_fourth_power_coefficient_is_preserved(self):
+        target = torch.zeros(15, dtype=torch.float64)
+        # Monomial order starts with x^4.
+        target[0] = -1.0
+        forms = torch.tensor([[1.0, 0.0, 0.0]], dtype=torch.float64)
+        weights = torch.tensor([-1.0], dtype=torch.float64)
+        report = verify_ternary_quartic_decomposition(target, forms, weights)
+        self.assertTrue(report["passed"])
+
+    def test_bbo_rank7_example_middle_catalecticant_signature(self):
+        target = bbo_rank7_typical_example()
+        report = numerical_catalecticant_signature(target)
+        self.assertEqual(report["signature"], (4, 2, 0))
+        self.assertTrue(report["is_numerical_diagnostic_only"])
+
     def test_public_wrapper_is_importable_at_module_scope(self):
         engine = NeuroGeometricEngine(device="cpu", navigator_path=None)
         self.assertEqual(str(engine.device), "cpu")
