@@ -53,6 +53,16 @@ def unpack_ternary_quartic(coefficients: torch.Tensor) -> Dict[Tuple[int, int, i
     }
 
 
+def _quartic_coefficients_unchecked(forms: torch.Tensor, scalars: torch.Tensor) -> torch.Tensor:
+    """Autodiff-safe quartic coefficient expansion (validation is performed at API boundaries)."""
+    coefficients = []
+    x_values, y_values, z_values = forms.unbind(dim=1)
+    for a, b, c in TERNARY_QUARTIC_EXPONENTS:
+        term_values = scalars * x_values.pow(a) * y_values.pow(b) * z_values.pow(c)
+        coefficients.append(_multinomial((a, b, c)) * term_values.sum())
+    return torch.stack(coefficients)
+
+
 def quartic_coefficients_from_decomposition(
     linear_forms: torch.Tensor,
     weights: torch.Tensor,
@@ -71,13 +81,7 @@ def quartic_coefficients_from_decomposition(
         raise TypeError("Real Waring decompositions require real factors and weights.")
     if not torch.isfinite(forms).all() or not torch.isfinite(scalars).all():
         raise ValueError("Decomposition parameters must be finite.")
-
-    coefficients = []
-    x_values, y_values, z_values = forms.unbind(dim=1)
-    for a, b, c in TERNARY_QUARTIC_EXPONENTS:
-        term_values = scalars * x_values.pow(a) * y_values.pow(b) * z_values.pow(c)
-        coefficients.append(_multinomial((a, b, c)) * term_values.sum())
-    return torch.stack(coefficients)
+    return _quartic_coefficients_unchecked(forms, scalars)
 
 
 def canonicalize_waring_terms(
