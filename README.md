@@ -53,10 +53,11 @@ transparent numerical comparison, not a strict FLOP-equivalence claim.
 ## Real ternary quartic tools
 
 The development branch adds `waring_ternary_quartic.py` for real symmetric Waring experiments:
-15-monomial coefficient packing, structured fourth-power expansion, an independent
-coefficient verifier, scale-gauge normalization and a numerical middle-catalecticant
-signature diagnostic. The BBO rank-7 literature example is included as a reference target.
-These diagnostics do not by themselves certify a new rank-8 example.
+15-monomial coefficient packing, a structured real LM search, an independent coefficient
+verifier, scale-gauge normalization and a numerical middle-catalecticant signature
+diagnostic. The Fermat quartic and a BBO rank-7 literature example are included as
+reference targets. The search returns numerical candidates only; it does not establish
+minimality or certify a new rank-8 example.
 
 ## Research validation protocol
 
