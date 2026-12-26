@@ -26,7 +26,7 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Run matched-start benchmark pilot
         run: python benchmark_fair.py --seeds 25 --steps 150 --output /tmp/ngmd-benchmark-pilot.json
-      - name: Run literature rank-7 Waring control
+      - name: Run hyperbolic quartic rank-7 lower-bound search
         run: python quartic_rank7_pilot.py --trials 6 --steps 180 --output /tmp/ngmd-quartic-rank7-pilot.json --checkpoint /tmp/ngmd-quartic-rank7-pilot.pt
       - name: Upload research pilot results and candidate
         uses: actions/upload-artifact@v4
