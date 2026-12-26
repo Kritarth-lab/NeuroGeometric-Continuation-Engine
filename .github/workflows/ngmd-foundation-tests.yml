@@ -26,5 +26,11 @@ jobs:
           python -m pip install -r requirements.txt
       - name: Run foundation regression tests
         run: python -m unittest discover -s tests -v
-      - name: Run real-problem benchmark smoke test
-        run: python benchmark_fair.py --seeds 1 --steps 2 --output /tmp/ngmd-benchmark-smoke.json
+      - name: Run matched-start benchmark pilot
+        run: python benchmark_fair.py --seeds 3 --steps 50 --output /tmp/ngmd-benchmark-pilot.json
+      - name: Upload seed-level benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: ngmd-v4-matched-start-pilot
+          path: /tmp/ngmd-benchmark-pilot.json
+          if-no-files-found: error
