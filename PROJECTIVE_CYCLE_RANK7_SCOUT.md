@@ -20,15 +20,19 @@ The relevant construction is in Remarks 1–3 and Proposition 1 of the paper:
 
 The paper states its algebraic setting over an **algebraically closed field of characteristic
 zero**. This implementation deliberately handles a narrower, exact-real subcase: rational
-direction frames, rational fixed points, and two distinct rational real roots for each of the
+coordinate frames, rational fixed points, and two distinct rational real roots for each of the
 three binary cycle quadratics. Any successful output is therefore also a valid real
 decomposition, because \(\mathbb Q\subset\mathbb R\). But many valid real or algebraic
 instances are outside this rational-only search.
 
 ## Exact construction in the implementation
 
-Given a quartic \(f\) and an invertible rational 3×3 matrix \(D\) whose rows are differential
-directions, the module changes to the dual coordinate frame \(t=Dx\). It then:
+Given a quartic \(f\) and an invertible rational 3×3 matrix \(D\), the module defines the
+coordinate change \(t=Dx\) and rewrites the quartic in the new variables. The paper's
+differential operators are the dual coordinate basis \(\partial/\partial t_i\). In the
+original \(x\)-coordinates, the coefficient vectors of these operators are the columns of
+\(D^{-1}\). Equivalently, if \(E\) is a matrix whose rows are desired differential
+directions in the original coordinates, supply \(D=E^{-T}\). It then:
 
 1. Computes \(v=\partial_{t_0}\partial_{t_1}\partial_{t_2}f\). It requires all three
    coefficients \(\partial_{t_i}v\) to be nonzero and forms the exact antiderivative
@@ -55,26 +59,27 @@ verify_exact_rational_ternary_quartic for a second, separately implemented exact
 \`\`\`python
 from projective_cycle_rank7_scout import (
     exact_projective_cycle_rank7_scout,
-    scan_small_integer_direction_frames,
+    scan_small_integer_coordinate_frames,
 )
 
 # coefficients: 15 entries in waring_ternary_quartic.TERNARY_QUARTIC_EXPONENTS order
 # Entries must be int, Fraction, or rational strings, never floats.
-result = exact_projective_cycle_rank7_scout(coefficients, directions=[
+result = exact_projective_cycle_rank7_scout(coefficients, coordinate_frame=[
     [1, 0, 0],
     [0, 1, 0],
     [0, 0, 1],
 ])
 
 # Or try a bounded deterministic stream of small integer GL(3,Q) frames.
-result = scan_small_integer_direction_frames(
+result = scan_small_integer_coordinate_frames(
     coefficients, bound=1, max_frames=256
 )
 \`\`\`
 
 The scout does not automatically infer the quartic from an existing CP checkpoint. Supply its
-15 exact coefficients and the three differential directions explicitly. A 3×3 direction
-matrix is interpreted row-by-row; it must be invertible over \(\mathbb Q\).
+15 exact coefficients and an invertible rational coordinate-frame matrix explicitly. Its rows
+define the new coordinate forms \(t=Dx\); the differential frame is their dual basis
+\(\partial/\partial t_i\).
 
 ## Evidence levels and limitations
 
