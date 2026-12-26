@@ -50,6 +50,14 @@ given a residual-call budget calibrated from the full NGMD run. The report inclu
 per-seed residual error, residual-function calls, Jacobian calls and wall time. This is a
 transparent numerical comparison, not a strict FLOP-equivalence claim.
 
+## Real ternary quartic tools
+
+The development branch adds `waring_ternary_quartic.py` for real symmetric Waring experiments:
+15-monomial coefficient packing, structured fourth-power expansion, an independent
+coefficient verifier, scale-gauge normalization and a numerical middle-catalecticant
+signature diagnostic. The BBO rank-7 literature example is included as a reference target.
+These diagnostics do not by themselves certify a new rank-8 example.
+
 ## Research validation protocol
 
 See [`RESEARCH_VALIDATION_PROTOCOL.md`](RESEARCH_VALIDATION_PROTOCOL.md) for the evidence levels, real versus complex rank conventions, symmetric Waring parameterization, fair benchmark rules and Rank-22 candidate logging standard.
