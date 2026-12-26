@@ -1,0 +1,94 @@
+"""Regression tests for the NGMD v4.0.1 foundation branch."""
+import os
+import tempfile
+import unittest
+
+import torch
+
+from neuro_geometric_engine import (
+    ContinuationNavigator,
+    NeuroGeometricEngine,
+    _LegacyNotebookNavigator,
+    damped_least_squares,
+    load_navigator,
+    solve_real_tensor,
+)
+
+
+class FoundationTests(unittest.TestCase):
+    def test_public_wrapper_is_importable_at_module_scope(self):
+        engine = NeuroGeometricEngine(device="cpu", navigator_path=None)
+        self.assertEqual(str(engine.device), "cpu")
+
+    def test_svd_and_qr_damped_least_squares_agree(self):
+        torch.manual_seed(7)
+        J = torch.randn(35, 9, dtype=torch.float64)
+        residual = torch.randn(35, dtype=torch.float64)
+        damping = 1e-5
+        step_svd = damped_least_squares(J, residual, damping, method="svd")
+        step_qr = damped_least_squares(J, residual, damping, method="qr")
+        self.assertTrue(torch.isfinite(step_svd).all())
+        self.assertTrue(torch.isfinite(step_qr).all())
+        self.assertTrue(torch.allclose(step_svd, step_qr, rtol=1e-8, atol=1e-10))
+
+    def test_legacy_34_feature_navigator_loads(self):
+        model = _LegacyNotebookNavigator(max_r=30)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "legacy.pt")
+            torch.save(model.state_dict(), path)
+            loaded, kind = load_navigator(path, torch.device("cpu"), strict=True)
+            self.assertEqual(kind, "legacy-notebook-34")
+            action = loaded(
+                torch.ones(7, dtype=torch.float64),
+                -4.0,
+                0.5,
+                2,
+                40.0,
+            )
+            self.assertEqual(tuple(action.shape), (2,))
+            self.assertTrue(torch.isfinite(action).all())
+
+    def test_current_navigator_checkpoint_loads(self):
+        model = ContinuationNavigator(state_dim=8)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "current.pt")
+            torch.save(model.state_dict(), path)
+            loaded, kind = load_navigator(path, torch.device("cpu"), strict=True)
+            self.assertEqual(kind, "continuation-policy-8")
+
+    def test_missing_navigator_uses_neutral_fallback(self):
+        loaded, kind = load_navigator(None, torch.device("cpu"), strict=True)
+        self.assertEqual(kind, "neutral:no-path")
+
+    def test_zero_real_tensor_uses_backward_compatible_return(self):
+        target = torch.zeros((2, 2, 2), dtype=torch.float64)
+        error, solution = solve_real_tensor(
+            target,
+            rank=1,
+            seed=11,
+            steps=2,
+            nav_path=None,
+        )
+        self.assertEqual(len(solution), 4)
+        self.assertLess(error, 1e-14)
+
+    def test_optional_diagnostics_are_returned(self):
+        target = torch.zeros((2, 2, 2), dtype=torch.float64)
+        result = solve_real_tensor(
+            target,
+            rank=1,
+            seed=11,
+            steps=2,
+            nav_path=None,
+            return_diagnostics=True,
+        )
+        self.assertEqual(len(result), 3)
+        error, solution, diagnostics = result
+        self.assertLess(error, 1e-14)
+        self.assertIn("accepted_steps", diagnostics)
+        self.assertTrue(diagnostics["finite"])
+        self.assertEqual(len(solution), 4)
+
+
+if __name__ == "__main__":
+    unittest.main()
