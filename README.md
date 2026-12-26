@@ -80,8 +80,11 @@ The separate `projective_cycle_rank7_scout.py` implements an exact-rational vers
 projective-cycle construction in De Paris (Geometry 2026), Remarks 1–3 and Proposition 1.
 It peels one fourth power, builds the three projective maps, searches rational fixed points,
 recovers six additional powers, and verifies the full seven-term identity with exact
-`Fraction` arithmetic. It accepts explicit 15-coefficient quartics and rational direction
-frames, with a bounded deterministic small-integer frame search helper.
+`Fraction` arithmetic. It accepts explicit 15-coefficient quartics and rational coordinate frames \(t=Dx\), with
+a bounded deterministic small-integer coordinate-frame search helper. The paper's
+differential operators are the dual basis \(\partial/\partial t_i\); if starting from
+differential directions in the original coordinates, use \(D=E^{-T}\) where the rows of
+\(E\) are those directions.
 
 This is a **rational-real candidate generator**, not a general real Waring-rank solver. The
 paper states its result over an algebraically closed field; this implementation imposes the
