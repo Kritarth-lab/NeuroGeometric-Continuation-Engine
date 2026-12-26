@@ -443,7 +443,7 @@ def solve_real_tensor(
     seed: int = 42,
     steps: int = 150,
     restart_every: int = 50,
-    nav_path: Optional[str] = "navigator_v1.pt",
+    nav_path: Optional[str] = None,
     *,
     lm_method: str = "svd",
     strict_navigator: bool = False,
@@ -454,6 +454,10 @@ def solve_real_tensor(
 ):
     """
     Numerical CP decomposition of a real order-3 tensor.
+
+    The default is deterministic neutral policy control. Pass nav_path to opt in
+    to a learned checkpoint; its value should be established by matched-seed
+    validation before use as a default.
 
     Backward-compatible default return: (final_error, (U, V, W, weights)).
     Set return_diagnostics=True to append a diagnostics dictionary.
@@ -842,7 +846,7 @@ class NeuroGeometricEngine:
 
     def __init__(
         self,
-        navigator_path: Optional[str] = "navigator_v1.pt",
+        navigator_path: Optional[str] = None,
         device: Optional[torch.device] = None,
         *,
         lm_method: str = "svd",
