@@ -17,6 +17,9 @@ remain unchanged.
   through `return_diagnostics=True`.
 - Added `bound=None` to disable the coefficient `tanh` bound when a problem requires
   unrestricted coefficients.
+- Added a reproducible explicit CP initial-vector API that does not mutate PyTorch's global RNG state.
+- Added residual/Jacobian evaluation counters to real-solver diagnostics.
+- Added `benchmark_fair.py`: Strassen and 3×3 permanent runs use identical initial parameter vectors across NGMD, a no-navigator ablation, fixed LM, Adam and L-BFGS. Baselines receive an evaluation-call budget calibrated from the full NGMD run; each row reports evaluation counts and wall time.
 - Added input validation and finite-value diagnostics.
 - Clarified in code documentation that the legacy repulsion-scaled step is a heuristic; it is
   not claimed to be an exact Gauss–Newton step for a globally deflated residual map.
@@ -39,6 +42,26 @@ remain unchanged.
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+## Run controlled benchmarks
+
+Start with a small smoke-scale run:
+
+```bash
+python benchmark_fair.py --seeds 2 --steps 50 --output benchmark_smoke.json
+```
+
+For a broader comparison:
+
+```bash
+python benchmark_fair.py --seeds 25 --steps 150 --output benchmark_25_seeds.json
+```
+
+The benchmark fixes the initial CP parameter vector per problem/seed, then runs every
+method from that same vector. It reports residual-function calls, Jacobian calls and wall
+time. These are transparent cost indicators, not a claim that one residual call equals
+the same number of floating-point operations across methods. A reconstruction below
+(10^{-12}) is a numerical upper-bound witness, not a proof of minimal rank.
 
 ## Branch policy
 
