@@ -1,0 +1,46 @@
+# NGMD v4.0.1 — Foundation branch
+
+This document describes the first compatibility and numerical-stability pass on the separate
+`ngmd-v4-foundation` branch. The default `main` branch and all existing checkpoint files
+remain unchanged.
+
+## Changes
+
+- Moved `NeuroGeometricEngine` to module scope so it can be imported normally.
+- Added a checkpoint adapter for the notebook's 34-input `SmartContinuationNavigator`.
+- Added explicit, deterministic neutral controls when a navigator checkpoint is missing or
+  incompatible; strict loading can be requested with `strict_navigator=True`.
+- Added damped least-squares backends using SVD and augmented QR, while retaining a
+  normal-equations backend for comparison.
+- Added residual-decreasing backtracking to avoid accepting non-finite or worsening steps.
+- Preserved the original default tuple return signatures. Optional diagnostics are available
+  through `return_diagnostics=True`.
+- Added `bound=None` to disable the coefficient `tanh` bound when a problem requires
+  unrestricted coefficients.
+- Added input validation and finite-value diagnostics.
+- Clarified in code documentation that the legacy repulsion-scaled step is a heuristic; it is
+  not claimed to be an exact Gauss–Newton step for a globally deflated residual map.
+
+## Important limitations
+
+- The navigator adapter is a compatibility layer, not evidence that the learned policy
+  generalizes to unseen tensor families.
+- The SVD/QR solvers improve the linear subproblem's numerical treatment; they do not guarantee
+  convergence of the nonconvex tensor-factorization problem.
+- The current deflation strategy is retained as a heuristic and needs a separate derivation,
+  gradient audit and controlled ablation before stronger claims are made.
+- A small reconstruction residual establishes numerical evidence for an upper bound only.
+  It does not prove minimal tensor rank.
+- The new tests cover API import, navigator checkpoint compatibility, linear-solver agreement
+  and zero-tensor smoke behavior. They do not reproduce the full benchmark suite.
+
+## Run tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Branch policy
+
+Review and test this branch before merging. Do not merge into `main` merely because the
+smoke tests pass. Preserve V3 source and all research checkpoints.
