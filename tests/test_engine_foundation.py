@@ -14,6 +14,7 @@ from waring_ternary_quartic import (
     numerical_catalecticant_signature,
     quartic_coefficients_from_decomposition,
     solve_real_ternary_quartic,
+    verify_exact_rational_ternary_quartic,
     verify_ternary_quartic_decomposition,
 )
 from neuro_geometric_engine import (
@@ -93,6 +94,40 @@ class FoundationTests(unittest.TestCase):
         weights = torch.tensor([-1.0], dtype=torch.float64)
         report = verify_ternary_quartic_decomposition(target, forms, weights)
         self.assertTrue(report["passed"])
+
+    def test_exact_rational_waring_verifier_certifies_and_rejects_float_inputs(self):
+        target = [0] * 15
+        target[0] = 1
+        target[5] = 1
+        target[-1] = 1
+        report = verify_exact_rational_ternary_quartic(
+            target,
+            [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            [1, 1, 1],
+        )
+        self.assertTrue(report["exact_match"])
+        self.assertEqual(report["max_abs_residual"], 0)
+        corrupted = list(target)
+        corrupted[0] = 2
+        failed = verify_exact_rational_ternary_quartic(
+            corrupted,
+            [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+            [1, 1, 1],
+        )
+        self.assertFalse(failed["exact_match"])
+        self.assertEqual(failed["max_abs_residual"], 1)
+        with self.assertRaises(TypeError):
+            verify_exact_rational_ternary_quartic(
+                [1.0] + [0] * 14,
+                [[1, 0, 0]],
+                [1],
+            )
+        rational = verify_exact_rational_ternary_quartic(
+            ["1/2"] + [0] * 14,
+            [["1/2", 0, 0]],
+            [8],
+        )
+        self.assertTrue(rational["exact_match"])
 
     def test_waring_coefficient_map_has_finite_gradients_and_rejects_complex_inputs(self):
         forms = torch.randn(4, 3, dtype=torch.float64, requires_grad=True)
