@@ -7,7 +7,7 @@ import torch
 
 from benchmark_fair import run_adam, run_case, run_fixed_lm, run_lbfgs
 from waring_ternary_quartic import (
-    bbo_rank7_typical_example,
+    bbo_hyperbolic_rank7_lower_bound_example,
     canonicalize_waring_terms,
     fermat_ternary_quartic,
     initialize_waring_parameters,
@@ -176,9 +176,19 @@ class FoundationTests(unittest.TestCase):
                 fermat_ternary_quartic().to(torch.complex128),
                 torch.eye(3), torch.ones(3),
             )
+        with self.assertRaises(TypeError):
+            quartic_coefficients_from_decomposition(
+                torch.ones((1, 3), dtype=torch.float64),
+                torch.ones(1, dtype=torch.complex128),
+            )
+        with self.assertRaises(TypeError):
+            canonicalize_waring_terms(
+                torch.ones((1, 3), dtype=torch.float64),
+                torch.ones(1, dtype=torch.complex128),
+            )
 
     def test_bbo_rank7_example_middle_catalecticant_signature(self):
-        target = bbo_rank7_typical_example()
+        target = bbo_hyperbolic_rank7_lower_bound_example()
         report = numerical_catalecticant_signature(target)
         self.assertEqual(report["signature"], (4, 2, 0))
         self.assertTrue(report["is_numerical_diagnostic_only"])
