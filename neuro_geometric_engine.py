@@ -640,20 +640,17 @@ def solve_complex_tensor(
             weights = weights_complex * scale
         return factors, weights
 
+    residual_evaluations = 0
+    jacobian_evaluations = 0
+
     def residual_fn(parameters):
+        nonlocal residual_evaluations
+        residual_evaluations += 1
         factors, weights = unpack_complex(parameters)
         difference = (torch.einsum(einsum_spec, weights, *factors) - T_c).reshape(-1)
         return torch.cat((difference.real, difference.imag))
 
-    residual_evaluations = 0
-    jacobian_evaluations = 0
-
-    def counted_residual_fn(parameters):
-        nonlocal residual_evaluations
-        residual_evaluations += 1
-        return residual_fn(parameters)
-
-    jac_fn = jacrev(counted_residual_fn)
+    jac_fn = jacrev(residual_fn)
     # Use a local generator so solving a tensor does not perturb caller RNG state.
     generator = torch.Generator(device=device)
     diagnostics = {
