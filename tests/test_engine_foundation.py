@@ -54,6 +54,17 @@ class FoundationTests(unittest.TestCase):
         self.assertTrue(diagnostics["independent_verifier_passed"])
         self.assertFalse(diagnostics["minimality_proved"])
 
+    def test_waring_solver_preserves_global_rng(self):
+        target = fermat_ternary_quartic()
+        initial = torch.cat((torch.eye(3, dtype=torch.float64).reshape(-1), torch.ones(3, dtype=torch.float64)))
+        rng_before = torch.random.get_rng_state().clone()
+        result = solve_real_ternary_quartic(
+            target, rank=3, trials=1, steps=1, initial_parameters=initial
+        )
+        rng_after = torch.random.get_rng_state()
+        self.assertTrue(torch.equal(rng_before, rng_after))
+        self.assertLess(result[0], 1e-14)
+
     def test_waring_initializer_is_deterministic(self):
         target = fermat_ternary_quartic()
         first = initialize_waring_parameters(target, rank=8, seed=91)
@@ -82,6 +93,25 @@ class FoundationTests(unittest.TestCase):
         weights = torch.tensor([-1.0], dtype=torch.float64)
         report = verify_ternary_quartic_decomposition(target, forms, weights)
         self.assertTrue(report["passed"])
+
+    def test_waring_coefficient_map_has_finite_gradients_and_rejects_complex_inputs(self):
+        forms = torch.randn(4, 3, dtype=torch.float64, requires_grad=True)
+        weights = torch.randn(4, dtype=torch.float64, requires_grad=True)
+        coefficients = quartic_coefficients_from_decomposition(forms, weights)
+        loss = torch.sum(coefficients.square())
+        grad_forms, grad_weights = torch.autograd.grad(loss, (forms, weights))
+        self.assertTrue(torch.isfinite(grad_forms).all())
+        self.assertTrue(torch.isfinite(grad_weights).all())
+        with self.assertRaises(TypeError):
+            quartic_coefficients_from_decomposition(
+                torch.ones((1, 3), dtype=torch.complex128),
+                torch.ones(1, dtype=torch.float64),
+            )
+        with self.assertRaises(TypeError):
+            verify_ternary_quartic_decomposition(
+                fermat_ternary_quartic().to(torch.complex128),
+                torch.eye(3), torch.ones(3),
+            )
 
     def test_bbo_rank7_example_middle_catalecticant_signature(self):
         target = bbo_rank7_typical_example()
