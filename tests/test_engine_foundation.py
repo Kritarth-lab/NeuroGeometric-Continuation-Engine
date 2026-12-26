@@ -10,8 +10,10 @@ from waring_ternary_quartic import (
     bbo_rank7_typical_example,
     canonicalize_waring_terms,
     fermat_ternary_quartic,
+    initialize_waring_parameters,
     numerical_catalecticant_signature,
     quartic_coefficients_from_decomposition,
+    solve_real_ternary_quartic,
     verify_ternary_quartic_decomposition,
 )
 from neuro_geometric_engine import (
@@ -37,6 +39,27 @@ class FoundationTests(unittest.TestCase):
         self.assertTrue(report["passed"])
         self.assertEqual(report["rank_terms"], 3)
         self.assertLess(report["max_abs_error"], 1e-14)
+
+    def test_real_ternary_quartic_solver_accepts_exact_rank3_start(self):
+        target = fermat_ternary_quartic()
+        forms = torch.eye(3, dtype=torch.float64)
+        weights = torch.ones(3, dtype=torch.float64)
+        initial = torch.cat((forms.reshape(-1), weights))
+        error, result_forms, result_weights, diagnostics = solve_real_ternary_quartic(
+            target, rank=3, trials=1, steps=1, initial_parameters=initial
+        )
+        report = verify_ternary_quartic_decomposition(target, result_forms, result_weights)
+        self.assertLess(error, 1e-14)
+        self.assertTrue(report["passed"])
+        self.assertTrue(diagnostics["independent_verifier_passed"])
+        self.assertFalse(diagnostics["minimality_proved"])
+
+    def test_waring_initializer_is_deterministic(self):
+        target = fermat_ternary_quartic()
+        first = initialize_waring_parameters(target, rank=8, seed=91)
+        second = initialize_waring_parameters(target, rank=8, seed=91)
+        self.assertTrue(torch.equal(first, second))
+        self.assertEqual(first.numel(), 32)
 
     def test_waring_gauge_normalization_preserves_quartic(self):
         target = fermat_ternary_quartic()
