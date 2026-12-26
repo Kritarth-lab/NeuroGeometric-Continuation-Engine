@@ -235,9 +235,7 @@ def _navigator_action(
 
 
 def _unit_normalize(X: torch.Tensor) -> torch.Tensor:
-    """Unit-normalize rows without adding a scale-dependent epsilon bias."""
-    if not torch.isfinite(X).all():
-        raise FloatingPointError("Non-finite factor encountered before normalization.")
+    """Unit-normalize rows; finite inputs are validated outside autodiff transforms."""
     nrm = torch.linalg.norm(X, dim=-1, keepdim=True).clamp_min(1e-300)
     return X / nrm
 
@@ -436,6 +434,8 @@ def solve_real_tensor(
         raise ValueError("bound must be positive or None.")
     if T.is_complex():
         raise TypeError("solve_real_tensor requires a real-valued target tensor.")
+    if not torch.isfinite(T).all():
+        raise ValueError("T must contain only finite values.")
 
     T = T.to(dtype=torch.float64)
     device = T.device
@@ -592,6 +592,8 @@ def solve_complex_tensor(
         raise ValueError("T_c must be a torch.Tensor of order between 1 and 26.")
     if not T_c.is_complex():
         raise TypeError("solve_complex_tensor requires a complex-valued target.")
+    if not torch.isfinite(T_c).all():
+        raise ValueError("T_c must contain only finite values.")
     if int(rank) < 1 or int(trials) < 1 or int(steps) < 1:
         raise ValueError("rank, trials and steps must be positive.")
     if bound is not None and float(bound) <= 0:
