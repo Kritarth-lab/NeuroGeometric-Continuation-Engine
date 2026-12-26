@@ -1,9 +1,9 @@
-# Neuro-Geometric Continuation Engine (v1.0)
+# Neuro-Geometric Continuation Engine — NGMD v4.0.1 development branch
 
 **Author:** Kritarth  
 **License:** MIT  
 (DOI|10.5281/zenodo.25133169)
-A hybrid numerical-AI solver framework for high-precision (`~10^-16`) exact tensor rank decomposition and nonlinear manifold continuation over real and complex fields.
+A numerical research framework for real and complex tensor decomposition, damped least-squares optimization, continuation experiments and reproducible rank searches. Machine-precision reconstruction is reported as numerical evidence, not automatically as a proof of minimum rank.
 
 ## Historical benchmark claims (not yet controlled-reproduced on v4)
 
@@ -49,6 +49,10 @@ For each problem and seed, all methods start from the same parameter vector. Bas
 given a residual-call budget calibrated from the full NGMD run. The report includes
 per-seed residual error, residual-function calls, Jacobian calls and wall time. This is a
 transparent numerical comparison, not a strict FLOP-equivalence claim.
+
+## Research validation protocol
+
+See [`RESEARCH_VALIDATION_PROTOCOL.md`](RESEARCH_VALIDATION_PROTOCOL.md) for the evidence levels, real versus complex rank conventions, symmetric Waring parameterization, fair benchmark rules and Rank-22 candidate logging standard.
 
 ## Verification language
 
