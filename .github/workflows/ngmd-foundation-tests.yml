@@ -3,8 +3,6 @@ name: NGMD foundation tests
 on:
   push:
     branches: ["ngmd-v4-foundation"]
-  pull_request:
-    branches: ["main"]
 
 concurrency:
   group: ngmd-foundation-${{ github.event.pull_request.head.ref || github.ref_name }}
