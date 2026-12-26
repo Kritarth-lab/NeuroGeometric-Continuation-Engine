@@ -47,7 +47,7 @@ def main() -> None:
     )
 
     payload = {
-        "experiment": "BBO real ternary quartic rank-7 reconstruction control",
+        "experiment": "BBO hyperbolic real ternary quartic rank-lower-bound search",
         "seed": args.seed,
         "trials": args.trials,
         "steps": args.steps,
@@ -68,7 +68,7 @@ def main() -> None:
             "rank-7 numerical reconstruction found; compare with literature lower-bound "
             "argument independently"
             if independent["passed"]
-            else "rank-7 reconstruction not found in this run; this is not a lower-bound proof"
+            else "no numerical 7-term reconstruction found in this run; this does not contradict the literature lower bound"
         ),
     }
     torch.save(
