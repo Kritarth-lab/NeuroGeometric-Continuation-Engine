@@ -64,8 +64,7 @@ The development branch adds `waring_ternary_quartic.py` for real symmetric Warin
 15-monomial coefficient packing, a structured real LM search, an independent coefficient
 verifier, exact-rational verification, scale-gauge normalization and a numerical
 middle-catalecticant signature diagnostic. It includes the Fermat rank-3 control, an exact
-rational seven-term identity for the literature rank-7 quartic \(xyz(x+y+z)\), and the
-hyperbolic BBO rank-7 search target. The numerical search still does not prove minimality
+rational seven-term identity for the literature rank-7 quartic \(xyz(x+y+z)\), and a hyperbolic BBO quartic for which the literature proves a real-rank lower bound of at least 7; the numeric seven-term fit is not an exact upper-bound certificate. The numerical search still does not prove minimality
 or certify a new rank-8 example.
 
 ## Research validation protocol
