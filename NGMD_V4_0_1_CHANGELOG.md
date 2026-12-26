@@ -25,6 +25,8 @@ remain unchanged.
 - Prevented import-time changes to PyTorch's global default dtype; policy models explicitly use float64.
 - Replaced global RNG resets with local per-solver generators so seeded searches do not perturb the caller's random stream.
 - Added complex-solver residual/Jacobian evaluation counters and an order-2 complex smoke test.
+- Added `waring_ternary_quartic.py`: symmetry-preserving real Waring parameterization, 15-coefficient expansion, independent scalar verifier, normalized scale gauge, damped SVD/QR LM search, and middle-catalecticant signature diagnostics.
+- Added a literature rank-7 quartic regression target and exact rank-3 Fermat quartic tests.
 - Clarified in code documentation that the legacy repulsion-scaled step is a heuristic; it is
   not claimed to be an exact Gauss–Newton step for a globally deflated residual map.
 
@@ -39,8 +41,9 @@ remain unchanged.
 - A small reconstruction residual establishes numerical evidence for an upper bound only.
   It does not prove minimal tensor rank.
 - The regression suite exercises API import, both navigator architectures and the published
-  checkpoint, linear-solver agreement, deterministic initialization, an exact nonzero
-  rank-one reconstruction, complex-solver smoke behavior and benchmark orchestration.
+  checkpoint, linear-solver agreement, deterministic initialization, exact real rank-one
+  and quartic rank-three reconstructions, complex-solver smoke behavior, structured Waring
+  gauge invariance, catalecticant signature diagnostics and benchmark orchestration.
 - CI runs a small smoke benchmark on the real Strassen and 3x3 permanent tensors. This is not
   a statistical reproduction of the historical 25-seed benchmark claims.
 - A one-seed, two-step CI smoke run showed fixed LM reaching residuals around 1e-15 on both
