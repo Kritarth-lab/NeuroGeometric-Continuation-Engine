@@ -133,6 +133,22 @@ class FoundationTests(unittest.TestCase):
             self.assertGreaterEqual(int(row["residual_evaluations"]), 1)
             self.assertGreaterEqual(float(row["wall_seconds"]), 0.0)
 
+    def test_nonzero_rank_one_tensor_reconstructs_from_exact_start(self):
+        u = torch.tensor([[1.0, 0.0]], dtype=torch.float64)
+        v = torch.tensor([[0.0, 1.0]], dtype=torch.float64)
+        w = torch.tensor([[1.0, 1.0]], dtype=torch.float64) / torch.sqrt(torch.tensor(2.0))
+        weights = torch.tensor([2.0], dtype=torch.float64)
+        target = torch.einsum("r,ri,rj,rk->ijk", weights, u, v, w)
+        initial = torch.cat((u.reshape(-1), v.reshape(-1), w.reshape(-1), weights))
+        error, solution, diagnostics = solve_real_tensor(
+            target, rank=1, bound=None, seed=77, steps=3, nav_path=None,
+            initial_parameters=initial, return_diagnostics=True,
+        )
+        reconstructed = torch.einsum("r,ri,rj,rk->ijk", solution[3], solution[0], solution[1], solution[2])
+        self.assertLess(error, 1e-14)
+        self.assertTrue(torch.allclose(reconstructed, target, atol=1e-14, rtol=1e-14))
+        self.assertTrue(diagnostics["finite"])
+
     def test_zero_real_tensor_uses_backward_compatible_return(self):
         target = torch.zeros((2, 2, 2), dtype=torch.float64)
         error, solution = solve_real_tensor(
