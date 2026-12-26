@@ -254,6 +254,41 @@ def run_case(
         "mean_deflation_action": float(sum(x["deflation_action"] for x in no_nav_diag.get("policy_trace", [])) / max(1, len(no_nav_diag.get("policy_trace", [])))),
     }
 
+    # Keep branch restarts but disable only ghost repulsion. This isolates
+    # whether stored failed branches change the local LM step.
+    start = time.perf_counter()
+    no_defl_error, _, no_defl_diag = solve_real_tensor(
+        target,
+        rank=rank,
+        bound=bound,
+        seed=seed,
+        steps=steps,
+        restart_every=max(1, steps // 3),
+        nav_path=None,
+        initial_parameters=initial,
+        return_diagnostics=True,
+        use_deflation=False,
+        use_restarts=True,
+    )
+    no_defl_row = {
+        "problem": problem,
+        "seed": int(seed),
+        "method": "NGMD-no-deflation",
+        "error": float(no_defl_error),
+        "success_1e-12": bool(no_defl_error < 1e-12),
+        "residual_evaluations": int(no_defl_diag["residual_evaluations"]),
+        "jacobian_evaluations": int(no_defl_diag["jacobian_evaluations"]),
+        "gradient_evaluations": 0,
+        "wall_seconds": float(time.perf_counter() - start),
+        "evaluation_budget": int(no_defl_diag["residual_evaluations"]),
+        "navigator": no_defl_diag["navigator"],
+        "accepted_steps": int(no_defl_diag["accepted_steps"]),
+        "rejected_steps": int(no_defl_diag["rejected_steps"]),
+        "restarts": int(no_defl_diag["restarts"]),
+        "deflation_active_steps": int(no_defl_diag["deflation_active_steps"]),
+        "ghost_count_peak": int(no_defl_diag["ghost_count_peak"]),
+    }
+
     # Ablate both ghost repulsion and random restarts to reveal the underlying
     # adaptive LM path without learned controls or branch switching.
     start = time.perf_counter()
@@ -290,7 +325,7 @@ def run_case(
     }
 
     budget = max(2, int(engine_diag["residual_evaluations"]))
-    rows = [engine_row, no_nav_row, plain_row]
+    rows = [engine_row, no_nav_row, no_defl_row, plain_row]
     for runner in (run_fixed_lm, run_adam, run_lbfgs):
         row = runner(target, rank, bound, initial, budget)
         row.update({"problem": problem, "seed": int(seed), "navigator": "not-used"})
@@ -391,6 +426,7 @@ def paired_policy_summary(rows: List[Dict[str, object]]):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seeds", type=int, default=5)
+    parser.add_argument("--seed-start", type=int, default=9000)
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--output", default="benchmark_fair_results.json")
@@ -408,7 +444,7 @@ def main():
 
     rows = []
     for problem, target, rank, bound in tasks:
-        for seed in range(9000, 9000 + args.seeds):
+        for seed in range(int(args.seed_start), int(args.seed_start) + args.seeds):
             print(f"[{problem}] seed={seed}", flush=True)
             case_rows = run_case(
                 problem, target, rank, bound, seed, args.steps, navigator_path
@@ -428,6 +464,7 @@ def main():
         "precision": "float64",
         "tolerance": 1e-12,
         "seeds": args.seeds,
+        "seed_start": int(args.seed_start),
         "steps": args.steps,
         "device": str(device),
         "methodology": {
@@ -435,7 +472,7 @@ def main():
             "budget": "Baselines receive the full NGMD run's observed residual-function call count.",
             "reported_cost": "Residual-function calls, Jacobian calls, gradient calls and wall time; not a FLOP-equivalence claim.",
             "policy_comparison": "The learned navigator and neutral-policy run are paired on identical initial parameters per problem and seed.",
-            "deflation_activity": "Every run reports whether ghost repulsion actually activated; zero active steps means this benchmark does not test deflation effectiveness.",
+            "deflation_activity": "The no-deflation ablation keeps random restarts but does not store/repel ghost branches; the plain-LM ablation disables both. Every run reports whether ghost repulsion actually activated; zero active steps means the run did not test its effectiveness.",
             "limitation": "Nonconvex runs remain seed-dependent; reconstruction success is an upper-bound witness, not a minimal-rank proof.",
         },
         "results": rows,
