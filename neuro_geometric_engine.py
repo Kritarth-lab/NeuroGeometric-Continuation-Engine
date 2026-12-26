@@ -462,6 +462,8 @@ def solve_real_tensor(
         "jacobian_evaluations": 0,
         "use_deflation": bool(use_deflation),
         "use_restarts": bool(use_restarts),
+        "deflation_active_steps": 0,
+        "ghost_count_peak": 0,
         "policy_trace": [],
         "restart_events": [],
     }
@@ -502,6 +504,11 @@ def solve_real_tensor(
             break
 
         _, _, _, weights = unpack_real(p, rank, du, dv, dw, effective_bound)
+        diagnostics["ghost_count_peak"] = max(
+            int(diagnostics["ghost_count_peak"]), len(ghosts)
+        )
+        if use_deflation and ghosts:
+            diagnostics["deflation_active_steps"] += 1
         action = _navigator_action(
             navigator, weights, error, step, steps, ghosts, effective_bound
         )
