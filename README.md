@@ -47,8 +47,10 @@ python benchmark_fair.py --seeds 5 --steps 100 --output benchmark_fair_results.j
 The v4 harness compares NGMD, an NGMD no-navigator ablation, an NGMD plain-LM ablation (no ghosts/restarts), fixed LM, Adam and L-BFGS.
 For each problem and seed, all methods start from the same parameter vector. Baselines are
 given a residual-call budget calibrated from the full NGMD run. The report includes
-per-seed residual error, residual-function calls, Jacobian calls and wall time. This is a
-transparent numerical comparison, not a strict FLOP-equivalence claim.
+per-seed residual error, residual/Jacobian/gradient calls, wall time, restart counts and
+ghost-deflation activity. A separate short-horizon pilot forces branch restarts to exercise
+ghost repulsion. Residual-call budgets are transparent resource controls, not a strict
+FLOP-equivalence claim.
 
 ## Navigator checkpoint provenance
 
@@ -66,6 +68,15 @@ verifier, exact-rational verification, scale-gauge normalization and a numerical
 middle-catalecticant signature diagnostic. It includes the Fermat rank-3 control, an exact
 rational seven-term identity for the literature rank-7 quartic \(xyz(x+y+z)\), and a hyperbolic BBO quartic for which the literature proves a real-rank lower bound of at least 7; the numeric seven-term fit is not an exact upper-bound certificate. The numerical search still does not prove minimality
 or certify a new rank-8 example.
+
+## Hyperbolic rank-8 lower-bound search
+
+`hyperbolic_quartic_sweep.py` samples
+\(f(x,y,z)=\det(xI+yA+zB)\) with real symmetric 4×4 matrices (A,B). These quartics are
+hyperbolic by construction. The script records middle-catalecticant signatures and saves
+any numerical ((5,1)) candidates. The BBO theorem says a hyperbolic quartic with signature
+((5,1)) has real Waring rank at least 8. A finite search with no hit is not a proof that
+such quartics do not exist.
 
 ## Research validation protocol
 
