@@ -25,8 +25,8 @@ import torch
 import torch.nn as nn
 from torch.func import jacrev
 
-# Preserve the project's historical default while making solver inputs explicit.
-torch.set_default_dtype(torch.float64)
+# Numerical variables are explicitly float64/complex128. Do not mutate
+# PyTorch's process-wide default dtype when importing this library.
 
 
 class ContinuationNavigator(nn.Module):
@@ -45,6 +45,7 @@ class ContinuationNavigator(nn.Module):
         self.actor_mean = nn.Linear(64, 2)
         self.actor_logstd = nn.Parameter(torch.zeros(1, 2) - 0.5)
         self.critic = nn.Linear(64, 1)
+        self.to(dtype=torch.float64)
 
     def forward(self, state: torch.Tensor):
         h = self.net(state)
@@ -69,6 +70,7 @@ class _LegacyNotebookNavigator(nn.Module):
             nn.Tanh(),
             nn.Linear(64, 2),
         )
+        self.to(dtype=torch.float64)
 
     def forward(
         self,
@@ -153,14 +155,14 @@ def load_navigator(
         last = state.get("net.4.weight")
 
         if first is not None and tuple(first.shape) == (64, 34) and last is not None and tuple(last.shape) == (2, 64):
-            model = _LegacyNotebookNavigator(max_r=30).to(device)
+            model = _LegacyNotebookNavigator(max_r=30).to(device=device, dtype=torch.float64)
             model.load_state_dict(state, strict=True)
             model.eval()
             return model, "legacy-notebook-34"
         
         if first is not None and first.ndim == 2 and "actor_mean.weight" in state:
             state_dim = int(first.shape[1])
-            model = ContinuationNavigator(state_dim=state_dim).to(device)
+            model = ContinuationNavigator(state_dim=state_dim).to(device=device, dtype=torch.float64)
             model.load_state_dict(state, strict=True)
             model.eval()
             return model, f"continuation-policy-{state_dim}"
@@ -643,7 +645,17 @@ def solve_complex_tensor(
         difference = (torch.einsum(einsum_spec, weights, *factors) - T_c).reshape(-1)
         return torch.cat((difference.real, difference.imag))
 
-    jac_fn = jacrev(residual_fn)
+    residual_evaluations = 0
+    jacobian_evaluations = 0
+
+    def counted_residual_fn(parameters):
+        nonlocal residual_evaluations
+        residual_evaluations += 1
+        return residual_fn(parameters)
+
+    jac_fn = jacrev(counted_residual_fn)
+    # Use a local generator so solving a tensor does not perturb caller RNG state.
+    generator = torch.Generator(device=device)
     diagnostics = {
         "solver": "complex-cp",
         "lm_method": lm_method,
@@ -652,14 +664,18 @@ def solve_complex_tensor(
         "rejected_steps": 0,
         "best_error": float("inf"),
         "coefficient_bound": bound,
+        "residual_evaluations": 0,
+        "jacobian_evaluations": 0,
     }
     ghosts = []
     best_error = float("inf")
     best_parameters = None
 
     for trial in range(1, int(trials) + 1):
-        torch.manual_seed(trial * 751 + rank * 37)
-        parameters = torch.randn(n_vars, dtype=torch.float64, device=device) * 0.75
+        generator.manual_seed(trial * 751 + rank * 37)
+        parameters = torch.randn(
+            n_vars, dtype=torch.float64, device=device, generator=generator
+        ) * 0.75
 
         for _ in range(int(steps)):
             residual = residual_fn(parameters)
@@ -673,6 +689,7 @@ def solve_complex_tensor(
             if error < 1e-14:
                 break
             J = jac_fn(parameters)
+            jacobian_evaluations += 1
             damping = max(1e-10, min(1e-1, error * 0.04))
             direction = deflated_gauss_newton_step(
                 parameters, residual, J, damping, ghosts, alpha=0.5,
@@ -699,6 +716,7 @@ def solve_complex_tensor(
                 if error < 1e-15:
                     break
                 J = jac_fn(parameters)
+                jacobian_evaluations += 1
                 direction = damped_least_squares(J, residual, 1e-13, method=lm_method)
                 candidate, candidate_error, accepted = _line_search(
                     parameters, direction, residual_fn, error, max_backtracks=10
@@ -722,6 +740,8 @@ def solve_complex_tensor(
     final_error = float(torch.linalg.vector_norm(final_residual).item())
     factors, weights = unpack_complex(best_parameters)
     diagnostics["best_error"] = final_error
+    diagnostics["residual_evaluations"] = residual_evaluations
+    diagnostics["jacobian_evaluations"] = jacobian_evaluations
     diagnostics["residual_rms"] = float(torch.sqrt(torch.mean(final_residual.square())).item())
     diagnostics["finite"] = bool(torch.isfinite(final_residual).all().item())
 
