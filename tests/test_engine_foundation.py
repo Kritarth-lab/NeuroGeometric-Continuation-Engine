@@ -27,6 +27,10 @@ from waring_ternary_quartic import (
     verify_exact_rational_ternary_quartic,
     verify_ternary_quartic_decomposition,
 )
+from projective_cycle_rank7_scout import (
+    exact_projective_cycle_rank7_scout,
+    scan_small_integer_direction_frames,
+)
 from neuro_geometric_engine import (
     ContinuationNavigator,
     NeuroGeometricEngine,
@@ -231,6 +235,63 @@ class FoundationTests(unittest.TestCase):
         coefficients = determinant_ternary_quartic(first, second)
         self.assertEqual(coefficients.numel(), 15)
         self.assertTrue(torch.isfinite(coefficients).all())
+
+    def test_projective_cycle_scout_exactly_reconstructs_rational_rank7_control(self):
+        # Exact rational control assembled from three binary pairs plus the peeled term.
+        target = [
+            "-5/24", "17/6", "11/6", "-3/4", "1/2",
+            "-1/4", "17/6", "1/2", "1/2", "11/6",
+            "-5/24", "7/6", "-1/4", "7/6", "-1/8",
+        ]
+        result = exact_projective_cycle_rank7_scout(
+            target, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+        )
+        self.assertEqual(result["status"], "exact_rational_rank_at_most_7_witness")
+        self.assertTrue(result["exact_reconstruction"])
+        self.assertEqual(result["rank_terms"], 7)
+        self.assertFalse(result["minimality_proved"])
+        independent = verify_exact_rational_ternary_quartic(
+            target,
+            [term["form"] for term in result["terms"]],
+            [term["weight"] for term in result["terms"]],
+        )
+        self.assertTrue(independent["exact_match"])
+        self.assertEqual(independent["max_abs_residual"], 0)
+
+    def test_projective_cycle_scout_handles_nonidentity_direction_frame(self):
+        target = [
+            "-5/24", "2", "14/3", "13/2", "13",
+            "-1/2", "9", "21", "9", "17/3",
+            "9/2", "13", "23/2", "9", "7/4",
+        ]
+        directions = [[1, 1, 0], [0, 1, 1], [0, 0, 1]]
+        result = exact_projective_cycle_rank7_scout(target, directions)
+        self.assertTrue(result["exact_reconstruction"])
+        independent = verify_exact_rational_ternary_quartic(
+            target,
+            [term["form"] for term in result["terms"]],
+            [term["weight"] for term in result["terms"]],
+        )
+        self.assertTrue(independent["exact_match"])
+        self.assertEqual(independent["max_abs_residual"], 0)
+
+    def test_projective_cycle_frame_search_and_float_rejection(self):
+        target = [
+            "-5/24", "17/6", "11/6", "-3/4", "1/2",
+            "-1/4", "17/6", "1/2", "1/2", "11/6",
+            "-5/24", "7/6", "-1/4", "7/6", "-1/8",
+        ]
+        found = scan_small_integer_direction_frames(target, bound=1, max_frames=1)
+        self.assertTrue(found["exact_reconstruction"])
+        self.assertEqual(found["frames_examined"], 1)
+
+        approximate = list(target)
+        approximate[0] = -5.0 / 24.0
+        rejected = exact_projective_cycle_rank7_scout(
+            approximate, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+        )
+        self.assertEqual(rejected["status"], "invalid_or_degenerate_frame")
+        self.assertIn("floats are rejected", rejected["reason"])
 
     def test_bbo_rank7_example_middle_catalecticant_signature(self):
         target = bbo_hyperbolic_rank7_lower_bound_example()
