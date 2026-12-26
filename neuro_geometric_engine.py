@@ -405,6 +405,12 @@ def initialize_real_parameters(
     return p
 
 
+def _should_restart_real_tensor(current_error: float, stall_count: int, restart_every: int) -> bool:
+    """Restart only for a persistently large residual after repeated rejected steps."""
+    patience = max(5, int(restart_every) // 2)
+    return float(current_error) > 1e-3 and int(stall_count) >= patience
+
+
 def solve_real_tensor(
     T: torch.Tensor,
     rank: int,
@@ -553,8 +559,7 @@ def solve_real_tensor(
             # A large residual alone is not evidence of stagnation: a solver
             # may still be making healthy progress. Restart only after repeated
             # rejected line-search steps while the residual remains material.
-            restart_patience = max(5, int(restart_every) // 2)
-            if current_error > 1e-3 and stall_count >= restart_patience:
+            if _should_restart_real_tensor(current_error, stall_count, restart_every):
                 if use_deflation:
                     ghosts.append(p.detach().clone())
                 diagnostics["restart_events"].append({
