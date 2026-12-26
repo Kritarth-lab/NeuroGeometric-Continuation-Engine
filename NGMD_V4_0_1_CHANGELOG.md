@@ -64,6 +64,21 @@ The corrected benchmark artifacts belong to workflow
 The 25-seed benchmark itself explicitly supplies the historical checkpoint to the learned-policy
 arm; changing the public solver default did not disable that controlled comparison.
 
+## Exact projective-cycle quartic scout
+
+- Added `projective_cycle_rank7_scout.py`, an independent exact-`Fraction` candidate generator
+  implementing the rational-real subcase of De Paris (2026), Remarks 1–3 and Proposition 1.
+- The scout accepts a ternary quartic's 15 exact coefficients and an invertible rational
+  3×3 differential frame; it peels a fourth power, constructs the three projective maps and
+  their cycle, tests rational fixed points and rational real roots, then reconstructs six
+  additional fourth powers.
+- Every successful seven-term candidate is independently expanded coefficient-by-coefficient
+  inside the module and has exact zero residual. Regression tests also pass the returned terms
+  to the existing exact rational verifier, including a non-identity rational coordinate frame.
+- Added deterministic enumeration of bounded small-integer direction frames and a bounded
+  search convenience function.
+- Added `PROJECTIVE_CYCLE_RANK7_SCOUT.md` with the formulas, API and evidence boundary.
+
 ## Important limitations
 
 - The navigator adapter is a compatibility layer, not evidence that the learned policy
@@ -71,6 +86,9 @@ arm; changing the public solver default did not disable that controlled comparis
   a success-rate advantage for the stored checkpoint; neutral control is now the API default.
 - The SVD/QR solvers improve the linear subproblem's numerical treatment; they do not guarantee
   convergence of the nonconvex tensor-factorization problem.
+- The projective-cycle scout is rational-only and covers a strict subcase of the paper's
+  algebraically closed-field construction. A successful result certifies rank at most seven
+  for the supplied quartic only; a failed scout is not a lower-bound certificate.
 - The current deflation strategy is retained as a heuristic and needs a separate derivation,
   gradient audit and controlled ablation before stronger claims are made.
 - A small reconstruction residual establishes numerical evidence for an upper bound only.
