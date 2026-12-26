@@ -1,120 +1,166 @@
 # NGMD v4 numerical benchmark report
 
-**Purpose:** record the controlled baseline and stress-test evidence without conflating
-numerical reconstruction, optimizer success and minimum-rank proof.
+**Purpose:** record reproducible numerical evidence without conflating optimizer performance,
+reconstruction accuracy and a mathematical minimum-rank proof.
 
-## 1. Controlled matched-start benchmark
+## 1. Current matched-start benchmark after the navigator-spectrum correction
 
-Source workflow: [run 51989735790](https://github.com/Kritarth-lab/NeuroGeometric-Continuation-Engine/actions/runs/51989735790)  
-Source branch commit: `582955982f480f64e85ab2443fcbe30ebc0451b9`  
-Configuration: CPU, float64, 25 seeds per problem, 150 solver steps, tolerance (10^{-12}).
-Every method received the exact same initial CP parameter vector for a given problem and seed.
-Baselines were allocated a residual-function-call budget calibrated from the full NGMD run.
-This is matched initialization and a transparent call budget, not FLOP-equivalent work.
+Source workflow: [run 51993156169](https://github.com/Kritarth-lab/NeuroGeometric-Continuation-Engine/actions/runs/51993156169)  
+Benchmark source commit: `ab30e9cbe7844660bdc7c27a190da53da998e6c0`  
+Configuration: CPU, float64, 25 seeds per problem, 150 solver steps, tolerance `1e-12`.
+
+Every method received the same initial real-CP parameter vector for each problem/seed. The
+baseline methods received a residual-function-call budget calibrated from the full NGMD run.
+This is matched initialization and a transparent call budget, **not FLOP-equivalent work**.
+
+The benchmark run uses the learned checkpoint explicitly for `NGMD-full`. The `NGMD-no-navigator`
+row uses the deterministic neutral policy. The default API was subsequently changed to neutral
+controls because this measured checkpoint did not improve the controlled comparison.
 
 ### Aggregate results
 
-| Problem | Method | Successes | Median residual | Median residual calls |
-|---|---|---:|---:|---:|
-| 2x2 Strassen, rank 7 | NGMD full | 25/25 | (9.82\times10^{-16}) | 165 |
-| 2x2 Strassen, rank 7 | NGMD no navigator | 25/25 | (1.02\times10^{-15}) | 250 |
-| 2x2 Strassen, rank 7 | NGMD plain LM (no ghosts/restarts) | 25/25 | (1.02\times10^{-15}) | 250 |
-| 2x2 Strassen, rank 7 | Fixed LM | 20/25 | (6.99\times10^{-15}) | 131 |
-| 2x2 Strassen, rank 7 | Adam | 0/25 | (1.24\times10^{-1}) | 165 |
-| 2x2 Strassen, rank 7 | L-BFGS | 0/25 | (3.30\times10^{-2}) | 165 |
-| 3x3 permanent, rank 4 | NGMD full | 25/25 | (7.04\times10^{-16}) | 84 |
-| 3x3 permanent, rank 4 | NGMD no navigator | 25/25 | (5.84\times10^{-16}) | 84 |
-| 3x3 permanent, rank 4 | NGMD plain LM (no ghosts/restarts) | 25/25 | (5.84\times10^{-16}) | 84 |
-| 3x3 permanent, rank 4 | Fixed LM | 19/25 | (7.70\times10^{-15}) | 82 |
-| 3x3 permanent, rank 4 | Adam | 0/25 | (1.30) | 84 |
-| 3x3 permanent, rank 4 | L-BFGS | 0/25 | (1.61) | 84 |
+| Problem | Method | Successes | Median residual | Median residual calls | Median Jacobian calls |
+|---|---|---:|---:|---:|---:|
+| 2×2 Strassen, rank 7 | NGMD full (learned policy) | 25/25 | `1.12e-15` | 261 | 45 |
+| 2×2 Strassen, rank 7 | NGMD no navigator | 25/25 | `1.02e-15` | 250 | 44 |
+| 2×2 Strassen, rank 7 | NGMD no deflation | 25/25 | `1.02e-15` | 250 | 44 |
+| 2×2 Strassen, rank 7 | NGMD plain LM | 25/25 | `1.02e-15` | 250 | 44 |
+| 2×2 Strassen, rank 7 | Fixed LM | 19/25 | `6.94e-15` | 131 | 36 |
+| 2×2 Strassen, rank 7 | Adam | 0/25 | `1.17e-1` | 261 | 0 |
+| 2×2 Strassen, rank 7 | L-BFGS | 0/25 | `4.74e-3` | 261 | 0 |
+| 3×3 permanent, rank 4 | NGMD full (learned policy) | 25/25 | `7.53e-16` | 84 | 26 |
+| 3×3 permanent, rank 4 | NGMD no navigator | 25/25 | `5.84e-16` | 84 | 27 |
+| 3×3 permanent, rank 4 | NGMD no deflation | 25/25 | `5.84e-16` | 84 | 27 |
+| 3×3 permanent, rank 4 | NGMD plain LM | 25/25 | `5.84e-16` | 84 | 27 |
+| 3×3 permanent, rank 4 | Fixed LM | 20/25 | `5.46e-15` | 82 | 27 |
+| 3×3 permanent, rank 4 | Adam | 0/25 | `1.32` | 84 | 0 |
+| 3×3 permanent, rank 4 | L-BFGS | 0/25 | `1.54` | 84 | 0 |
 
-### Learned navigator interpretation
+### What the learned-policy comparison actually says
 
-Both NGMD full and NGMD no-navigator succeeded on all 50 runs. The learned policy therefore
-showed **no success-rate advantage** on these two benchmark tasks.
+Both the learned-policy and neutral-policy runs converged in all 50 long-horizon benchmark cases.
+The learned navigator therefore showed **no success-rate advantage**.
 
-On Strassen, the full policy used 5,005 total residual calls versus 5,657 for the neutral
-policy (13/25 seeds fewer calls, 12/25 more). On the permanent task, the full policy used
-2,657 calls versus 2,225 (7/25 seeds fewer, 13/25 more, 5 ties). Across both tasks the total
-was 7,662 versus 7,882, about 2.8% fewer calls overall. The effect is task-dependent, small
-in aggregate and not proof of general policy value. The median wall time was slightly better
-on Strassen but worse on the permanent task.
+Across the 25 paired permanent runs, the learned policy used 3,333 residual calls versus 2,225
+for neutral controls. Its median paired difference was +2 calls and its median wall-time
+difference was +0.0078 seconds. Neutral control used fewer calls in 13 seeds; the learned
+policy used fewer in 7; 5 were tied.
 
-Crucially, the long-horizon benchmark produced **zero restarts and zero ghost points** across
-all 50 NGMD runs. It tested adaptive damping but did not exercise ghost repulsion. That is why
-a separate restart stress test was added.
+Across the 25 paired Strassen runs, the learned policy used 6,185 calls versus 5,657 for
+neutral controls. Its median paired difference was +36 calls and its median wall-time
+difference was +0.0043 seconds. Neutral control used fewer calls in 14 seeds; the learned
+policy used fewer in 11.
 
-## 2. Short-horizon restart/deflation stress test
+Combined, the learned policy used **9,518 residual calls**, compared with **7,882** for neutral
+control, approximately **20.8% more**. It did not increase the 50/50 success count. These
+results do not support using the currently tracked checkpoint as the default controller.
 
-Source workflow: [run 51991153720](https://github.com/Kritarth-lab/NeuroGeometric-Continuation-Engine/actions/runs/51991153720)  
-Source branch commit: `e499ef92be287a7997dce3de40f666da34cb5bcc`  
+This benchmark uses the corrected state wiring: the navigator receives the singular values of
+the current residual Jacobian, not the CP component weights. In the default SVD mode the same
+SVD factors are reused for the damped least-squares direction. The solver logs the minimum and
+maximum Jacobian singular values in its policy trace. A targeted regression test independently
+computes the Jacobian spectrum and checks the navigator's state.
+
+The stored checkpoint's training provenance is still unresolved; see
+[`NAVIGATOR_PROVENANCE.md`](NAVIGATOR_PROVENANCE.md). The public solver default is now the
+deterministic neutral controller. To test the historical learned policy, pass its checkpoint
+explicitly as `nav_path="navigator_v1.pt"` or `navigator_path="navigator_v1.pt"`.
+A new policy should not become the default until its training recipe is reproducible and it wins
+a predeclared, multi-seed validation against neutral controls.
+
+### Deflation/restart activity
+
+All 50 runs in the 25-seed benchmark had zero restarts and zero ghost-active steps. The benchmark
+therefore tests the policy's damping choices, but does **not** measure ghost repulsion.
+
+## 2. Conservative-restart stress configuration
+
+Source workflow: [run 51993156169](https://github.com/Kritarth-lab/NeuroGeometric-Continuation-Engine/actions/runs/51993156169)  
 Configuration: CPU, float64, five seeds per task (9100–9104), 30 steps, restart interval 10.
 
 | Problem | Method | Successes | Median residual | Median residual calls | Total restarts | Ghost-active steps |
 |---|---|---:|---:|---:|---:|---:|
-| Permanent | NGMD full | 5/5 | (7.58\times10^{-16}) | 107 | 10 | 100 |
-| Permanent | NGMD no deflation (restarts retained) | 5/5 | (6.86\times10^{-16}) | 109 | 10 | 0 |
-| Permanent | NGMD no navigator | 5/5 | (6.86\times10^{-16}) | 116 | 10 | 100 |
-| Permanent | NGMD plain LM (no restarts) | 5/5 | (7.11\times10^{-16}) | 84 | 0 | 0 |
-| Strassen | NGMD full | 4/5 | (1.06\times10^{-15}) | 272 | 10 | 100 |
-| Strassen | NGMD no deflation (restarts retained) | 4/5 | (1.00\times10^{-15}) | 349 | 10 | 0 |
-| Strassen | NGMD no navigator | 4/5 | (9.85\times10^{-16}) | 195 | 10 | 100 |
-| Strassen | NGMD plain LM (no restarts) | 5/5 | (8.13\times10^{-16}) | 134 | 0 | 0 |
+| Permanent | NGMD full (learned policy) | 4/5 | `7.38e-16` | 90 | 0 | 0 |
+| Permanent | NGMD no navigator | 5/5 | `7.11e-16` | 86 | 0 | 0 |
+| Permanent | NGMD no deflation | 5/5 | `7.11e-16` | 86 | 0 | 0 |
+| Permanent | NGMD plain LM | 5/5 | `7.11e-16` | 84 | 0 | 0 |
+| Strassen | NGMD full (learned policy) | 5/5 | `1.26e-15` | 244 | 0 | 0 |
+| Strassen | NGMD no navigator | 5/5 | `8.13e-16` | 136 | 0 | 0 |
+| Strassen | NGMD no deflation | 5/5 | `8.13e-16` | 136 | 0 | 0 |
+| Strassen | NGMD plain LM | 5/5 | `8.13e-16` | 134 | 0 | 0 |
 
-This stress configuration is small and seed-limited, so it does not settle the general usefulness
-of deflation. It does expose a concrete problem in the old restart trigger: the solver restarted
-at a scheduled checkpoint whenever the residual was still large, **even if it was still making
-progress**. In this experiment the no-restart path solved all five Strassen seeds, while restart
-variants solved four of five and consumed more calls.
+This five-seed, 30-step run did not meet the conservative restart trigger in any case. It
+validates that the solver did not restart merely because the residual remained large while it
+was progressing; it does **not** establish that ghost deflation is beneficial. In the permanent
+case, the full learned-policy path also missed one of five successes while neutral variants
+solved all five. These short-horizon observations support keeping the unvalidated policy
+opt-in.
 
-## 3. Engineering response
+The original restart trigger was too eager: an earlier stress run scheduled restarts while
+the residual was still decreasing, and restart variants performed worse than the no-restart
+path on Strassen. The current trigger requires both a material residual (greater than
+`1e-3`) and at least `max(5, restart_every // 2)` consecutive rejected line-search steps.
 
-The real solver's restart rule has been tightened on the current development branch:
-- A large residual alone no longer triggers a restart.
-- The solver must also record a configured number of consecutive rejected line-search steps.
-- Ghost-deflation and restart counters remain visible in diagnostics.
-- Deflation remains an optional heuristic, not a theorem-backed guarantee.
+A separate forced-stagnation regression test now drives the solver into this branch and checks
+that one restart is recorded, a ghost is stored, and ghost-active steps follow. Its CI result is
+reported by the latest workflow on the branch; the natural 30-step benchmark above remains a
+separate observation.
 
-The current rule is unit-tested directly. Re-run the workflow after changes before treating
-the conservative restart rule as empirically validated. In particular, the historical stress
-results above are from the prior trigger and must not be described as outcomes of the new rule.
+## 3. Real ternary quartic controls
 
-## 4. Real ternary quartic controls
-
-The structured Waring module passed the exact rank-3 Fermat control and the exact rational
+The structured Waring module passes the exact rank-3 Fermat control and the exact rational
 seven-term identity
 [
 12xyz(x+y+z)=x^4+y^4+z^4-(x+y)^4-(x+z)^4-(y+z)^4+(x+y+z)^4.
 ]
-The exact rational verifier reports seven terms and zero Fraction residual for this identity.
-The numerical BBO hyperbolic quartic search found a seven-term floating-point fit with residual
-(3.53\times10^{-15}) and independently checked coefficient residual (2.44\times10^{-15}).
-That is a numerical reconstruction candidate, not an exact upper-bound certificate; its
-separate literature lower bound is real rank at least seven.
+The Fraction verifier reports seven terms and exactly zero residual for this identity.
 
-## 5. Hyperbolic rank-8 lower-bound route
+The numerical BBO hyperbolic quartic pilot found a seven-term floating-point reconstruction:
+- residual norm: `3.53e-15`;
+- independently checked maximum coefficient error: `2.44e-15`;
+- middle-catalecticant signature: `(4,2)`.
 
-The BBO criterion says a hyperbolic ternary quartic with middle-catalecticant signature
-((5,1)) has real Waring rank at least eight. A deterministic sweep of 20,000 quartics
-(det(xI+yA+zB)), with real symmetric integer (4\times4) matrices (A,B), found:
-- signature ((4,2)): 3,998;
-- signature ((3,3)): 15,344;
-- signature ((2,4)): 658;
-- signature ((5,1)): zero.
+The literature criterion supplies a separate real-rank lower bound of at least seven for that
+hyperbolic signature. The numerical fit is **not** an exact rational upper-bound certificate,
+and it does not establish a new rank result. The pilot stopped after the second of six requested
+trials because its stopping tolerance had been reached.
 
-This is a finite sweep of one determinantal family, not a proof of nonexistence. A second
-continuous-Gaussian sweep has been added to broaden sampling of the same family. The
-research strategy and the distinction between real typical rank and complex maximum rank
-are recorded in `RANK8_RESEARCH_STRATEGY.md`.
+## 4. Hyperbolic route toward a real-rank-eight lower bound
 
-## 6. Evidence boundary
+For a hyperbolic ternary quartic, Bernardi–Blekherman–Ottaviani show that middle-catalecticant
+signature `(5,1)` implies real Waring rank at least eight. The current CI sampled two
+determinantal families, each with 20,000 cases:
 
-A floating-point residual below tolerance is evidence that the candidate reconstructs the
-target to that tolerance. For an exact real-rank claim, the work still needs:
-1. an exact or rigorously interval-certified upper-bound decomposition;
-2. an independent mathematical lower-bound certificate;
-3. matching field and rank conventions.
+| Distribution for symmetric 4×4 matrices A,B | Seed | Samples | (3,3,0) | (4,2,0) | (2,4,0) | (5,1,0) |
+|---|---:|---:|---:|---:|---:|---:|
+| Bounded integers, entries in [-3,3] | 20261226 | 20,000 | 15,344 | 3,998 | 658 | 0 |
+| Gaussian, scale 1.0 | 20261227 | 20,000 | 15,405 | 3,773 | 822 | 0 |
 
-These experiments do not establish a rank-8 quartic, nor do they affect the separate Rank-22
-matrix-multiplication search.
+The smallest absolute middle-catalecticant eigenvalue seen was approximately
+`7.14e-4` in the integer sweep and `5.19e-5` in the Gaussian sweep. Neither finite sample
+found the target signature. This is exploratory evidence about one determinantal family only;
+it is not a proof that a (5,1) hyperbolic quartic does not exist. Floating-point eigenvalue
+signs would also need exact rational or rigorous interval inertia certification before
+applying the lower-bound theorem to a candidate.
+
+## 5. Interpretation and evidence boundary
+
+What is established by this workflow:
+- the current source passes its regression suite, including the corrected spectral-state test;
+- the numerical CP engine reconstructs these two known benchmark tensors at the stated tolerance
+  on all 50 long-horizon seeds;
+- the exact rational rank-7 control is independently certified;
+- the current restart predicate is safe on the sampled progressing runs, and a forced-stall
+  regression checks that its restart/ghost path can activate;
+- the sampled hyperbolic determinantal quartics produced no (5,1) numerical signature.
+
+What is **not** established:
+- that the learned navigator improves optimization or generalizes;
+- that ghost repulsion improves difficult searches;
+- a real ternary quartic of Waring rank exactly eight;
+- a real-coefficient rank-22 decomposition of 3×3 matrix multiplication.
+
+A floating-point residual below tolerance is evidence for a numerical upper-bound candidate only.
+An exact real-rank claim needs an exact or rigorously certified real decomposition and an
+independent lower-bound certificate for the same polynomial. These quartic experiments are
+separate from the Rank-22 matrix-multiplication project.
