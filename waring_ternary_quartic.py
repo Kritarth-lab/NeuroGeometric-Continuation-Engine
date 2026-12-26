@@ -506,12 +506,14 @@ def fermat_ternary_quartic() -> torch.Tensor:
         (0, 0, 4): 1.0,
     })
 
-def bbo_rank7_typical_example() -> torch.Tensor:
-    """Literature real ternary quartic with typical rank 7.
+def bbo_hyperbolic_rank7_lower_bound_example() -> torch.Tensor:
+    """Hyperbolic BBO quartic whose literature lower bound is real Waring rank >= 7.
 
     The polynomial is x^4+y^4+z^4-3x^2y^2-3x^2z^2+y^2z^2.
-    The source argument combines real-curve geometry with middle-catalecticant
-    signature (4,2); the signature alone is not a full rank certificate.
+    Bernardi, Blekherman and Ottaviani prove hyperbolicity and middle-
+    catalecticant signature (4,2), which imply real rank at least 7.
+    Our numerical seven-term reconstruction is an upper-bound candidate,
+    not an exact certificate by itself.
     """
     return pack_ternary_quartic({
         (4, 0, 0): 1.0,
@@ -521,6 +523,11 @@ def bbo_rank7_typical_example() -> torch.Tensor:
         (2, 0, 2): -3.0,
         (0, 2, 2): 1.0,
     })
+
+
+def bbo_rank7_typical_example() -> torch.Tensor:
+    """Backward-compatible alias; only the literature rank >= 7 bound is established."""
+    return bbo_hyperbolic_rank7_lower_bound_example()
 
 
 def xyz_line_product_ternary_quartic() -> torch.Tensor:
@@ -581,6 +588,7 @@ def verify_exact_xyz_line_product_rank7_control() -> Dict[str, object]:
 __all__ = [
     "TERNARY_QUADRATIC_EXPONENTS",
     "TERNARY_QUARTIC_EXPONENTS",
+    "bbo_hyperbolic_rank7_lower_bound_example",
     "bbo_rank7_typical_example",
     "canonicalize_waring_terms",
     "exact_xyz_line_product_rank7_decomposition",
