@@ -336,8 +336,15 @@ def _rational_eigenvectors(matrix: Matrix2) -> Tuple[Tuple[Fraction, Fraction], 
         row1 = (c, d - lam)
         row = row0 if any(row0) else row1
         if not any(row):
-            # Scalar matrix: any projective point is fixed. Use two exact seeds.
-            candidates = ((Fraction(1), Fraction(0)), (Fraction(0), Fraction(1)))
+            # Scalar matrix: every projective point is fixed. Try a deterministic
+            # finite sample of rational lines; this is candidate generation, not
+            # an exhaustive search of the infinite fixed-point family.
+            candidates = tuple(
+                (Fraction(1), Fraction(0))
+                if slope is None
+                else (Fraction(1), Fraction(slope))
+                for slope in (None, -3, -2, -1, 0, 1, 2, 3)
+            ) + ((Fraction(0), Fraction(1)),)
         else:
             candidates = (_nullspace_row_2(row),)
         for v in candidates:
@@ -407,9 +414,15 @@ def _from_input(coefficients: Mapping[Exponent, object] | Sequence[object]) -> P
     if isinstance(coefficients, Mapping):
         out = {}
         for exponent, value in coefficients.items():
-            if len(exponent) != 3 or sum(exponent) != 4 or min(exponent) < 0:
+            if (
+                not isinstance(exponent, (tuple, list))
+                or len(exponent) != 3
+                or any(isinstance(x, bool) or not isinstance(x, int) for x in exponent)
+                or sum(exponent) != 4
+                or min(exponent) < 0
+            ):
                 raise ValueError(f"Invalid quartic exponent: {exponent}")
-            out[tuple(int(x) for x in exponent)] = Q(value)
+            out[tuple(exponent)] = Q(value)
         return _clean(out)
     values = list(coefficients)
     if len(values) != 15:
@@ -419,16 +432,17 @@ def _from_input(coefficients: Mapping[Exponent, object] | Sequence[object]) -> P
 
 def exact_projective_cycle_rank7_scout(
     coefficients: Mapping[Exponent, object] | Sequence[object],
-    directions: Sequence[Sequence[object]],
+    coordinate_frame: Sequence[Sequence[object]],
 ) -> Dict[str, object]:
     """Try De Paris' rational projective-cycle construction on one quartic/frame.
 
     Args:
         coefficients: 15 coefficients in the existing quartic coefficient order, or
             a sparse exponent-to-rational mapping. Floats are deliberately rejected.
-        directions: three independent rational differential directions as rows.
-            A frame search can be built by calling this function on many GL(3,Q)
-            direction matrices.
+        coordinate_frame: an invertible 3x3 rational matrix D defining t = D x.
+            The differential operators used internally are the dual basis
+            d/dt_i. To start from a matrix E whose rows are desired differential
+            directions in the original x-coordinates, pass D = E^{-T}.
 
     Returns a status report. On success, the returned term list contains seven
     real rational fourth-power terms and exact_reconstruction is True. This
@@ -439,9 +453,10 @@ def exact_projective_cycle_rank7_scout(
         target_old = _from_input(coefficients)
         if _homogeneous_degree(target_old) != 4:
             raise ValueError("Target must be a nonzero homogeneous quartic.")
-        D = tuple(tuple(Q(x) for x in row) for row in directions)
-        if len(D) != 3 or any(len(row) != 3 for row in D):
-            raise ValueError("directions must be a 3x3 matrix with one direction per row.")
+        raw_frame = tuple(tuple(row) for row in coordinate_frame)
+        if len(raw_frame) != 3 or any(len(row) != 3 for row in raw_frame):
+            raise ValueError("coordinate_frame must be a 3x3 matrix.")
+        D = tuple(tuple(Q(x) for x in row) for row in raw_frame)
         Dinv = _inverse3(D)
         f = _substitute_linear_forms(target_old, Dinv)
 
@@ -573,7 +588,7 @@ def exact_projective_cycle_rank7_scout(
                     {"weight": str(weight), "form": [str(x) for x in form]}
                     for weight, form in terms_old
                 ],
-                "directions": [[str(x) for x in row] for row in D],
+                "coordinate_frame": [[str(x) for x in row] for row in D],
                 "peeled_linear_form": [str(x) for x in v],
                 "theta_matrices": [[[str(x) for x in row] for row in mat] for mat in theta],
                 "cycle_matrix": [[str(x) for x in row] for row in cycle],
@@ -592,15 +607,16 @@ def exact_projective_cycle_rank7_scout(
         return {"status": "invalid_or_degenerate_frame", "reason": str(exc)}
 
 
-def iter_small_integer_direction_frames(bound: int = 1) -> Iterable[Tuple[Tuple[int, int, int], ...]]:
-    """Yield nonsingular small-integer direction frames, identity first.
+def iter_small_integer_coordinate_frames(bound: int = 1) -> Iterable[Tuple[Tuple[int, int, int], ...]]:
+    """Yield nonsingular small-integer coordinate frames D, identity first.
 
+    Each frame defines t = D x; its dual differential operators are d/dt_i.
     The enumeration is deterministic. A bound of one considers entries in
     {-1,0,1}; use a caller-side frame limit to keep exploratory searches finite.
     """
-    if isinstance(bound, bool) or int(bound) < 1:
+    if isinstance(bound, bool) or not isinstance(bound, int) or bound < 1:
         raise ValueError("bound must be a positive integer")
-    bound = int(bound)
+
     identity = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
     yield identity
     values = range(-bound, bound + 1)
@@ -612,15 +628,19 @@ def iter_small_integer_direction_frames(bound: int = 1) -> Iterable[Tuple[Tuple[
             yield frame
 
 
-def search_integer_direction_frames(
+def search_coordinate_frames(
     coefficients: Mapping[Exponent, object] | Sequence[object],
-    direction_frames: Iterable[Sequence[Sequence[object]]],
+    coordinate_frames: Iterable[Sequence[Sequence[object]]],
     *,
     max_frames: int | None = None,
 ) -> Dict[str, object]:
-    """Try a deterministic caller-supplied stream of rational direction frames."""
+    """Try a deterministic caller-supplied stream of rational coordinate frames."""
+    if max_frames is not None and (
+        isinstance(max_frames, bool) or not isinstance(max_frames, int) or max_frames < 1
+    ):
+        raise ValueError("max_frames must be a positive integer or None.")
     attempts = []
-    for index, frame in enumerate(direction_frames):
+    for index, frame in enumerate(coordinate_frames):
         if max_frames is not None and index >= max_frames:
             break
         result = exact_projective_cycle_rank7_scout(coefficients, frame)
@@ -632,25 +652,25 @@ def search_integer_direction_frames(
     return {"status": "no_rational_candidate_found", "frames_examined": len(attempts), "attempts": attempts, "minimality_proved": False}
 
 
-def scan_small_integer_direction_frames(
+def scan_small_integer_coordinate_frames(
     coefficients: Mapping[Exponent, object] | Sequence[object],
     *,
     bound: int = 1,
     max_frames: int = 256,
 ) -> Dict[str, object]:
-    """Convenience search over a bounded deterministic stream of GL(3,Q) frames."""
-    if max_frames < 1:
-        raise ValueError("max_frames must be positive")
-    return search_integer_direction_frames(
+    """Convenience search over a bounded deterministic stream of GL(3,Q) coordinate frames."""
+    if isinstance(max_frames, bool) or not isinstance(max_frames, int) or max_frames < 1:
+        raise ValueError("max_frames must be a positive integer")
+    return search_coordinate_frames(
         coefficients,
-        iter_small_integer_direction_frames(bound),
+        iter_small_integer_coordinate_frames(bound),
         max_frames=max_frames,
     )
 
 
 __all__ = [
     "exact_projective_cycle_rank7_scout",
-    "iter_small_integer_direction_frames",
-    "search_integer_direction_frames",
-    "scan_small_integer_direction_frames",
+    "iter_small_integer_coordinate_frames",
+    "search_coordinate_frames",
+    "scan_small_integer_coordinate_frames",
 ]
