@@ -418,6 +418,8 @@ def solve_real_tensor(
     strict_navigator: bool = False,
     return_diagnostics: bool = False,
     initial_parameters: Optional[torch.Tensor] = None,
+    use_deflation: bool = True,
+    use_restarts: bool = True,
 ):
     """
     Numerical CP decomposition of a real order-3 tensor.
@@ -458,6 +460,10 @@ def solve_real_tensor(
         "coefficient_saturation_fraction": 0.0,
         "residual_evaluations": 0,
         "jacobian_evaluations": 0,
+        "use_deflation": bool(use_deflation),
+        "use_restarts": bool(use_restarts),
+        "policy_trace": [],
+        "restart_events": [],
     }
 
     effective_bound = float(bound) if bound is not None else None
@@ -505,12 +511,25 @@ def solve_real_tensor(
         base_damp = 1e-8 if error < 1e-2 else 1e-3
         damping = max(1e-12, min(1e-1, base_damp * (10.0 ** (0.5 * d_shift))))
         alpha = max(0.05, min(2.0, 0.5 * (1.0 + 0.5 * a_shift)))
+        diagnostics["policy_trace"].append({
+            "step": int(step),
+            "error": float(error),
+            "damping_action": float(action[0].item()),
+            "deflation_action": float(action[1].item()),
+            "damping": float(damping),
+            "alpha": float(alpha),
+            "ghost_count": int(len(ghosts)),
+        })
 
         J = jac_fn(p)
         jacobian_evaluations += 1
-        direction = deflated_gauss_newton_step(
-            p, residual, J, damping, ghosts, alpha=alpha, learning_rate=0.85, method=lm_method
-        )
+        if use_deflation:
+            direction = deflated_gauss_newton_step(
+                p, residual, J, damping, ghosts, alpha=alpha,
+                learning_rate=0.85, method=lm_method
+            )
+        else:
+            direction = 0.85 * damped_least_squares(J, residual, damping, method=lm_method)
         candidate, candidate_error, accepted = _line_search(p, direction, res_fn, error)
         if accepted:
             p = candidate
@@ -522,10 +541,17 @@ def solve_real_tensor(
             diagnostics["rejected_steps"] += 1
             stall_count += 1
 
-        if step % int(restart_every) == 0 and step < int(steps):
+        if use_restarts and step % int(restart_every) == 0 and step < int(steps):
             current_error = float(torch.linalg.vector_norm(res_fn(p)).item())
             if current_error > 1e-3 or stall_count >= max(5, restart_every // 2):
-                ghosts.append(p.detach().clone())
+                if use_deflation:
+                    ghosts.append(p.detach().clone())
+                diagnostics["restart_events"].append({
+                    "step": int(step),
+                    "error": float(current_error),
+                    "stall_count": int(stall_count),
+                    "ghost_added": bool(use_deflation),
+                })
                 p = initialize_real_parameters(T, rank, generator=generator)
                 diagnostics["restarts"] += 1
                 stall_count = 0
@@ -782,6 +808,8 @@ class NeuroGeometricEngine:
             strict_navigator=self.strict_navigator,
             return_diagnostics=return_diagnostics,
             initial_parameters=initial_parameters,
+            use_deflation=use_deflation,
+            use_restarts=use_restarts,
         )
         if return_diagnostics:
             error, solution, diagnostics = result
