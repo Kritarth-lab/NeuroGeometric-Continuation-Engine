@@ -247,7 +247,7 @@ class FoundationTests(unittest.TestCase):
 
         engine = NeuroGeometricEngine(device="cpu")
         self.assertIsNone(engine.navigator_path)
-        _, _, engine_diagnostics = engine.solve_real_tensor(
+        _, _, _, engine_diagnostics = engine.solve_real_tensor(
             target, rank=1, steps=2, return_diagnostics=True
         )
         self.assertEqual(engine_diagnostics["navigator"], "neutral:no-path")
