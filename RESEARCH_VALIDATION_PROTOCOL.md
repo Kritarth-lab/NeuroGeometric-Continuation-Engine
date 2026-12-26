@@ -100,8 +100,9 @@ For every problem and seed:
 A residual-function call is not a unit of equal floating-point work across methods.
 Treat evaluation counts, Jacobian/gradient counts and wall time as separate resource measures.
 Add ablations to isolate the learned navigator, deflation, restarts and polishing. The
-benchmark exposes a plain-LM path with ghost deflation and random restarts disabled so that the role of
-ghost repulsion and branch switching can be measured separately.
+benchmark exposes a no-deflation path that retains restarts and a plain-LM path that disables
+both deflation and restarts. A short-horizon stress run is necessary to force restart events;
+the standard long-horizon tasks may converge before any ghost is created.
 
 ## 5. Rank-22 matrix multiplication search record
 
