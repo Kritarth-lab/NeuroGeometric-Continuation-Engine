@@ -46,7 +46,10 @@ def pack_ternary_quartic(monomials: Dict[Tuple[int, int, int], float]) -> torch.
 
 def unpack_ternary_quartic(coefficients: torch.Tensor) -> Dict[Tuple[int, int, int], float]:
     """Return a sparse dictionary, omitting zero coefficients."""
-    vector = torch.as_tensor(coefficients, dtype=torch.float64).reshape(-1)
+    vector = torch.as_tensor(coefficients)
+    if vector.is_complex():
+        raise TypeError("Ternary quartic coefficients must be real.")
+    vector = vector.to(dtype=torch.float64).reshape(-1)
     if vector.numel() != 15:
         raise ValueError("A ternary quartic coefficient vector must contain 15 values.")
     return {
@@ -75,13 +78,14 @@ def quartic_coefficients_from_decomposition(
     if forms.is_complex():
         raise TypeError("Real Waring decompositions require real factors and weights.")
     forms = forms.to(dtype=torch.float64)
-    scalars = torch.as_tensor(weights, dtype=torch.float64, device=forms.device).reshape(-1)
+    raw_scalars = torch.as_tensor(weights, device=forms.device)
+    if raw_scalars.is_complex():
+        raise TypeError("Real Waring decompositions require real factors and weights.")
+    scalars = raw_scalars.to(dtype=torch.float64).reshape(-1)
     if forms.ndim != 2 or forms.shape[1] != 3:
         raise ValueError("linear_forms must have shape (rank, 3).")
     if forms.shape[0] != scalars.numel() or forms.shape[0] < 1:
         raise ValueError("weights must have one scalar per linear form.")
-    if scalars.is_complex():
-        raise TypeError("Real Waring decompositions require real factors and weights.")
     if not torch.isfinite(forms).all() or not torch.isfinite(scalars).all():
         raise ValueError("Decomposition parameters must be finite.")
     return _quartic_coefficients_unchecked(forms, scalars)
@@ -96,11 +100,12 @@ def canonicalize_waring_terms(
     if forms.is_complex():
         raise TypeError("Real Waring decompositions require real parameters.")
     forms = forms.to(dtype=torch.float64)
-    scalars = torch.as_tensor(weights, dtype=torch.float64, device=forms.device).reshape(-1)
+    raw_scalars = torch.as_tensor(weights, device=forms.device)
+    if raw_scalars.is_complex():
+        raise TypeError("Real Waring decompositions require real parameters.")
+    scalars = raw_scalars.to(dtype=torch.float64).reshape(-1)
     if forms.ndim != 2 or forms.shape[1] != 3 or forms.shape[0] != scalars.numel():
         raise ValueError("Expected linear_forms=(rank,3) and weights=(rank,).")
-    if scalars.is_complex():
-        raise TypeError("Real Waring decompositions require real parameters.")
     if not torch.isfinite(forms).all() or not torch.isfinite(scalars).all():
         raise ValueError("Decomposition parameters must be finite.")
 
@@ -125,9 +130,14 @@ def verify_ternary_quartic_decomposition(
     rtol: float = 1e-12,
 ) -> Dict[str, object]:
     """Independently rebuild each monomial coefficient with explicit scalar arithmetic."""
-    target = torch.as_tensor(target_coefficients, dtype=torch.float64).reshape(-1).detach().cpu()
-    forms = torch.as_tensor(linear_forms, dtype=torch.float64).detach().cpu()
-    scalars = torch.as_tensor(weights, dtype=torch.float64).reshape(-1).detach().cpu()
+    target_raw = torch.as_tensor(target_coefficients)
+    forms_raw = torch.as_tensor(linear_forms)
+    scalars_raw = torch.as_tensor(weights)
+    if target_raw.is_complex() or forms_raw.is_complex() or scalars_raw.is_complex():
+        raise TypeError("Independent real Waring verification rejects complex inputs.")
+    target = target_raw.to(dtype=torch.float64).reshape(-1).detach().cpu()
+    forms = forms_raw.to(dtype=torch.float64).detach().cpu()
+    scalars = scalars_raw.to(dtype=torch.float64).reshape(-1).detach().cpu()
     if target.numel() != 15:
         raise ValueError("target_coefficients must contain 15 values.")
     if forms.ndim != 2 or forms.shape[1] != 3 or forms.shape[0] != scalars.numel():
@@ -168,7 +178,10 @@ def verify_ternary_quartic_decomposition(
 
 def middle_catalecticant(target_coefficients: torch.Tensor) -> torch.Tensor:
     """Build the 6x6 middle catalecticant using derivative-pairing entries."""
-    coefficients = torch.as_tensor(target_coefficients, dtype=torch.float64).reshape(-1)
+    coefficients = torch.as_tensor(target_coefficients)
+    if coefficients.is_complex():
+        raise TypeError("The real middle catalecticant requires real coefficients.")
+    coefficients = coefficients.to(dtype=torch.float64).reshape(-1)
     if coefficients.numel() != 15:
         raise ValueError("target_coefficients must contain 15 values.")
     coefficient_map = dict(zip(TERNARY_QUARTIC_EXPONENTS, coefficients.tolist()))
@@ -212,7 +225,10 @@ def initialize_waring_parameters(
     generator: torch.Generator | None = None,
 ) -> torch.Tensor:
     """Deterministically initialize 3 coordinates per linear form plus R real weights."""
-    target = torch.as_tensor(target_coefficients, dtype=torch.float64).reshape(-1)
+    target = torch.as_tensor(target_coefficients)
+    if target.is_complex():
+        raise TypeError("Real ternary quartic search requires real coefficients.")
+    target = target.to(dtype=torch.float64).reshape(-1)
     if target.numel() != 15 or int(rank) < 1:
         raise ValueError("Expected 15 target coefficients and a positive rank.")
     if not torch.isfinite(target).all():
@@ -251,7 +267,10 @@ def solve_real_ternary_quartic(
 
     This is a numerical candidate search, not a lower-bound or minimality proof.
     """
-    target = torch.as_tensor(target_coefficients, dtype=torch.float64).reshape(-1)
+    target = torch.as_tensor(target_coefficients)
+    if target.is_complex():
+        raise TypeError("Real ternary quartic search requires real coefficients.")
+    target = target.to(dtype=torch.float64).reshape(-1)
     if target.numel() != 15:
         raise ValueError("target_coefficients must contain exactly 15 monomial coefficients.")
     if not torch.isfinite(target).all():
@@ -294,6 +313,8 @@ def solve_real_ternary_quartic(
         if trial == 0 and initial_parameters is not None:
             if not torch.is_tensor(initial_parameters) or initial_parameters.numel() != expected:
                 raise ValueError(f"initial_parameters must contain exactly {expected} values.")
+            if initial_parameters.is_complex():
+                raise TypeError("initial_parameters must be real.")
             parameters = initial_parameters.to(
                 dtype=torch.float64, device=target.device
             ).reshape(-1).detach().clone()
