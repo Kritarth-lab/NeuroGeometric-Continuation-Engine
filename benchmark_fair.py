@@ -269,7 +269,7 @@ def run_case(
     plain_row = {
         "problem": problem,
         "seed": int(seed),
-        "method": "NGMD-LM-no-deflation",
+        "method": "NGMD-plain-LM",
         "error": float(plain_error),
         "success_1e-12": bool(plain_error < 1e-12),
         "residual_evaluations": int(plain_diag["residual_evaluations"]),
