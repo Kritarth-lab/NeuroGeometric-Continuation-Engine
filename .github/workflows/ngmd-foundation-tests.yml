@@ -32,6 +32,8 @@ jobs:
         run: python benchmark_fair.py --seeds 5 --seed-start 9100 --steps 30 --output /tmp/ngmd-deflation-stress.json
       - name: Run hyperbolic determinantal signature sweep
         run: python hyperbolic_quartic_sweep.py --samples 20000 --seed 20261226 --radius 3 --output /tmp/ngmd-hyperbolic-signature-sweep.json
+      - name: Run Gaussian hyperbolic determinantal signature sweep
+        run: python hyperbolic_quartic_sweep.py --samples 20000 --seed 20261227 --distribution normal --normal-scale 1.0 --output /tmp/ngmd-hyperbolic-normal-sweep.json
       - name: Upload reproducible research pilots
         uses: actions/upload-artifact@v4
         with:
@@ -42,4 +44,5 @@ jobs:
             /tmp/ngmd-quartic-rank7-pilot.pt
             /tmp/ngmd-deflation-stress.json
             /tmp/ngmd-hyperbolic-signature-sweep.json
+            /tmp/ngmd-hyperbolic-normal-sweep.json
           if-no-files-found: error
