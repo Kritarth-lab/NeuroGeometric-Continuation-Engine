@@ -29,7 +29,7 @@ from waring_ternary_quartic import (
 )
 from projective_cycle_rank7_scout import (
     exact_projective_cycle_rank7_scout,
-    scan_small_integer_direction_frames,
+    scan_small_integer_coordinate_frames,
 )
 from neuro_geometric_engine import (
     ContinuationNavigator,
@@ -281,7 +281,7 @@ class FoundationTests(unittest.TestCase):
             "-1/4", "17/6", "1/2", "1/2", "11/6",
             "-5/24", "7/6", "-1/4", "7/6", "-1/8",
         ]
-        found = scan_small_integer_direction_frames(target, bound=1, max_frames=1)
+        found = scan_small_integer_coordinate_frames(target, bound=1, max_frames=1)
         self.assertTrue(found["exact_reconstruction"])
         self.assertEqual(found["frames_examined"], 1)
 
@@ -292,6 +292,23 @@ class FoundationTests(unittest.TestCase):
         )
         self.assertEqual(rejected["status"], "invalid_or_degenerate_frame")
         self.assertIn("floats are rejected", rejected["reason"])
+
+    def test_projective_cycle_scout_rejects_malformed_coordinate_frames(self):
+        target = [
+            "-5/24", "17/6", "11/6", "-3/4", "1/2",
+            "-1/4", "17/6", "1/2", "1/2", "11/6",
+            "-5/24", "7/6", "-1/4", "7/6", "-1/8",
+        ]
+        malformed = exact_projective_cycle_rank7_scout(
+            target, [[1, 0], [0, 1], [0, 0]]
+        )
+        self.assertEqual(malformed["status"], "invalid_or_degenerate_frame")
+        self.assertIn("3x3 matrix", malformed["reason"])
+
+        with self.assertRaises(ValueError):
+            scan_small_integer_coordinate_frames(target, bound=1.5, max_frames=1)
+        with self.assertRaises(ValueError):
+            scan_small_integer_coordinate_frames(target, bound=1, max_frames=0)
 
     def test_bbo_rank7_example_middle_catalecticant_signature(self):
         target = bbo_hyperbolic_rank7_lower_bound_example()
