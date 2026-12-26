@@ -9,6 +9,7 @@ negative coefficients cannot be absorbed into a real fourth power.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Dict, Iterable, Sequence, Tuple
 
 import torch
@@ -173,6 +174,67 @@ def verify_ternary_quartic_decomposition(
         "target_coefficients": target,
         "reconstructed_coefficients": rebuilt,
         "residual_coefficients": residual,
+    }
+
+
+def verify_exact_rational_ternary_quartic(
+    target_coefficients: Sequence[object],
+    linear_forms: Sequence[Sequence[object]],
+    weights: Sequence[object],
+) -> Dict[str, object]:
+    """Verify a rational Waring decomposition using exact Fraction arithmetic.
+
+    Only integers, Fraction instances and rational strings such as "3/7" are
+    accepted. Binary floats are deliberately rejected: converting an
+    approximation to a Fraction is not an exact certificate of the intended
+    mathematical coefficient.
+    """
+    def as_fraction(value, label: str) -> Fraction:
+        if isinstance(value, bool) or isinstance(value, float) or isinstance(value, complex):
+            raise TypeError(f"{label} must use int, Fraction or rational-string entries; floats are not exact.")
+        if isinstance(value, Fraction):
+            return value
+        if isinstance(value, (int, str)):
+            try:
+                return Fraction(value)
+            except (ValueError, ZeroDivisionError) as exc:
+                raise ValueError(f"Invalid rational value in {label}: {value!r}") from exc
+        raise TypeError(f"Unsupported exact rational type in {label}: {type(value).__name__}")
+
+    target = [as_fraction(value, "target_coefficients") for value in target_coefficients]
+    if len(target) != len(TERNARY_QUARTIC_EXPONENTS):
+        raise ValueError("target_coefficients must contain exactly 15 entries.")
+
+    forms = []
+    for row in linear_forms:
+        converted = [as_fraction(value, "linear_forms") for value in row]
+        if len(converted) != 3:
+            raise ValueError("Every linear form must contain exactly three entries.")
+        forms.append(converted)
+    scalars = [as_fraction(value, "weights") for value in weights]
+    if not forms or len(forms) != len(scalars):
+        raise ValueError("Provide at least one linear form and exactly one weight per form.")
+
+    rebuilt = []
+    for a, b, c in TERNARY_QUARTIC_EXPONENTS:
+        accumulated = Fraction(0, 1)
+        multinomial = _multinomial((a, b, c))
+        for form, scalar in zip(forms, scalars):
+            x, y, z = form
+            accumulated += scalar * (x ** a) * (y ** b) * (z ** c)
+        rebuilt.append(Fraction(multinomial, 1) * accumulated)
+
+    residual = [actual - expected for actual, expected in zip(rebuilt, target)]
+    exact_match = all(value == 0 for value in residual)
+    max_abs_residual = max((abs(value) for value in residual), default=Fraction(0, 1))
+    return {
+        "exact_match": bool(exact_match),
+        "rank_terms": len(forms),
+        "target_coefficients": target,
+        "reconstructed_coefficients": rebuilt,
+        "residual_coefficients": residual,
+        "max_abs_residual": max_abs_residual,
+        "arithmetic": "exact rational Fraction",
     }
 
 
@@ -475,5 +537,6 @@ __all__ = [
     "quartic_coefficients_from_decomposition",
     "solve_real_ternary_quartic",
     "unpack_ternary_quartic",
+    "verify_exact_rational_ternary_quartic",
     "verify_ternary_quartic_decomposition",
 ]
