@@ -63,16 +63,19 @@ class FoundationTests(unittest.TestCase):
         path = os.path.join(repo_root, "navigator_v1.pt")
         self.assertTrue(os.path.isfile(path), "navigator_v1.pt must be present in the repository")
         loaded, kind = load_navigator(path, torch.device("cpu"), strict=True)
-        self.assertEqual(kind, "legacy-notebook-34")
-        action = loaded(
-            torch.ones(7, dtype=torch.float64),
-            -6.0,
-            0.25,
-            1,
-            40.0,
-        )
-        self.assertEqual(tuple(action.shape), (2,))
-        self.assertTrue(torch.isfinite(action).all())
+
+        # The checkpoint itself determines the architecture. The published
+        # file currently resolves to the 8-feature actor/critic policy.
+        self.assertEqual(kind, "continuation-policy-8")
+        output = loaded(torch.ones(1, 8, dtype=torch.float64))
+        self.assertEqual(len(output), 3)
+        mean, log_std, value = output
+        self.assertEqual(tuple(mean.shape), (1, 2))
+        self.assertEqual(tuple(log_std.shape), (1, 2))
+        self.assertEqual(tuple(value.shape), (1, 1))
+        self.assertTrue(torch.isfinite(mean).all())
+        self.assertTrue(torch.isfinite(log_std).all())
+        self.assertTrue(torch.isfinite(value).all())
 
     def test_missing_navigator_uses_neutral_fallback(self):
         loaded, kind = load_navigator(None, torch.device("cpu"), strict=True)
