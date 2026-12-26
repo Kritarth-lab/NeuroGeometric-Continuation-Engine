@@ -25,6 +25,10 @@ remain unchanged.
 - Prevented import-time changes to PyTorch's global default dtype; policy models explicitly use float64.
 - Replaced global RNG resets with local per-solver generators so seeded searches do not perturb the caller's random stream.
 - Added complex-solver residual/Jacobian evaluation counters and an order-2 complex smoke test.
+- Added a deflation-active-step counter and peak ghost count. The main 25-seed benchmark reports whether ghost repulsion actually ran.
+- Added `NGMD-no-deflation` (restarts retained, ghost repulsion disabled) as a separate ablation from `NGMD-plain-LM` (both restarts and deflation disabled).
+- Added a short-horizon, five-seed stress benchmark to trigger restarts and exercise ghost repulsion on the real Strassen/permanent objectives.
+- Added `hyperbolic_quartic_sweep.py`, a deterministic 20,000-sample exploratory search over symmetric 4x4 determinantal quartics for a (5,1) middle-catalecticant signature.
 - Added `waring_ternary_quartic.py`: symmetry-preserving real Waring parameterization, 15-coefficient expansion, independent scalar verifier, normalized scale gauge, damped SVD/QR LM search, and middle-catalecticant signature diagnostics.
 - Added `quartic_rank7_pilot.py`, a reproducible search against the literature's real rank-7 quartic example. It saves both a JSON report and the candidate factors as an artifact.
 - Audited navigator provenance: the tracked checkpoint matches the 8-feature actor/critic class in the current core, while the original notebook's same-named training cell defines a 34-feature model. The training provenance for the stored 8-feature weights is not present in the repository. See `NAVIGATOR_PROVENANCE.md`.
