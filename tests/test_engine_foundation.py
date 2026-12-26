@@ -134,6 +134,20 @@ class FoundationTests(unittest.TestCase):
             self.assertGreaterEqual(int(row["residual_evaluations"]), 1)
             self.assertGreaterEqual(float(row["wall_seconds"]), 0.0)
 
+    def test_solver_can_disable_deflation_and_restarts(self):
+        target = torch.zeros((2, 2, 2), dtype=torch.float64)
+        initial = initialize_real_parameters(target, rank=1, seed=88)
+        error, _, diagnostics = solve_real_tensor(
+            target, rank=1, steps=2, nav_path=None,
+            initial_parameters=initial, return_diagnostics=True,
+            use_deflation=False, use_restarts=False,
+        )
+        self.assertLess(error, 1e-14)
+        self.assertFalse(diagnostics["use_deflation"])
+        self.assertFalse(diagnostics["use_restarts"])
+        self.assertEqual(diagnostics["restarts"], 0)
+        self.assertTrue(all(item["ghost_count"] == 0 for item in diagnostics["policy_trace"]))
+
     def test_nonzero_rank_one_tensor_reconstructs_from_exact_start(self):
         u = torch.tensor([[1.0, 0.0]], dtype=torch.float64)
         v = torch.tensor([[0.0, 1.0]], dtype=torch.float64)
@@ -158,7 +172,7 @@ class FoundationTests(unittest.TestCase):
         )
         self.assertEqual(
             {row["method"] for row in rows},
-            {"NGMD-full", "NGMD-no-navigator", "Fixed-LM", "Adam", "L-BFGS"},
+            {"NGMD-full", "NGMD-no-navigator", "NGMD-LM-no-deflation", "Fixed-LM", "Adam", "L-BFGS"},
         )
         for row in rows:
             self.assertLess(float(row["error"]), 1e-14)
