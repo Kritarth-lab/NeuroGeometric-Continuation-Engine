@@ -38,8 +38,17 @@ remain unchanged.
   gradient audit and controlled ablation before stronger claims are made.
 - A small reconstruction residual establishes numerical evidence for an upper bound only.
   It does not prove minimal tensor rank.
-- The new tests cover API import, navigator checkpoint compatibility, linear-solver agreement
-  and zero-tensor smoke behavior. They do not reproduce the full benchmark suite.
+- The regression suite exercises API import, both navigator architectures and the published
+  checkpoint, linear-solver agreement, deterministic initialization, an exact nonzero
+  rank-one reconstruction, complex-solver smoke behavior and benchmark orchestration.
+- CI runs a small smoke benchmark on the real Strassen and 3x3 permanent tensors. This is not
+  a statistical reproduction of the historical 25-seed benchmark claims.
+- A one-seed, two-step CI smoke run showed fixed LM reaching residuals around 1e-15 on both
+  benchmark targets, while the NGMD full path did not converge in that tiny budget. This is
+  diagnostic evidence that warrants controlled multi-seed ablations; it is not a conclusion
+  about performance at larger budgets.
+
+See [`RESEARCH_VALIDATION_PROTOCOL.md`](RESEARCH_VALIDATION_PROTOCOL.md) for the claim-level and benchmark standards.
 
 ## Run tests
 
