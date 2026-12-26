@@ -50,6 +50,14 @@ given a residual-call budget calibrated from the full NGMD run. The report inclu
 per-seed residual error, residual-function calls, Jacobian calls and wall time. This is a
 transparent numerical comparison, not a strict FLOP-equivalence claim.
 
+## Navigator checkpoint provenance
+
+The tracked `navigator_v1.pt` loads as the 8-feature actor/critic model used by the current
+core engine. The published notebook training cell with the same checkpoint filename defines
+a different 34-feature legacy policy. The repository does not yet explain this version history
+or provide reproducible training provenance for the 8-feature weights. Loading compatibility
+is not behavioral validation. See [NAVIGATOR_PROVENANCE.md](NAVIGATOR_PROVENANCE.md).
+
 ## Real ternary quartic tools
 
 The development branch adds `waring_ternary_quartic.py` for real symmetric Waring experiments:
