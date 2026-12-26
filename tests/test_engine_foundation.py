@@ -56,6 +56,24 @@ class FoundationTests(unittest.TestCase):
             loaded, kind = load_navigator(path, torch.device("cpu"), strict=True)
             self.assertEqual(kind, "continuation-policy-8")
 
+    def test_published_navigator_v1_checkpoint_loads(self):
+        # Test the repository's actual published checkpoint, not just a
+        # randomly generated state-dict with the same architecture.
+        repo_root = os.path.dirname(os.path.dirname(__file__))
+        path = os.path.join(repo_root, "navigator_v1.pt")
+        self.assertTrue(os.path.isfile(path), "navigator_v1.pt must be present in the repository")
+        loaded, kind = load_navigator(path, torch.device("cpu"), strict=True)
+        self.assertEqual(kind, "legacy-notebook-34")
+        action = loaded(
+            torch.ones(7, dtype=torch.float64),
+            -6.0,
+            0.25,
+            1,
+            40.0,
+        )
+        self.assertEqual(tuple(action.shape), (2,))
+        self.assertTrue(torch.isfinite(action).all())
+
     def test_missing_navigator_uses_neutral_fallback(self):
         loaded, kind = load_navigator(None, torch.device("cpu"), strict=True)
         self.assertEqual(kind, "neutral:no-path")
