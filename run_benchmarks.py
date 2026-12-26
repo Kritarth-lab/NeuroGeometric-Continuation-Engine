@@ -1,29 +1,11 @@
-import time
-import torch
-from neuro_geometric_engine import solve_real_tensor
+"""Backward-compatible entry point for the controlled NGMD benchmark.
 
-
-def get_2x2_matmul_tensor(device):
-    T = torch.zeros((4, 4, 4), device=device)
-    for i in range(2):
-        for j in range(2):
-            for k in range(2):
-                T[2 * i + j, 2 * j + k, 2 * i + k] = 1.0
-    return T
-
-
-def get_3x3_permanent_tensor(device):
-    T = torch.zeros((9, 9, 9), device=device)
-    for p0, p1, p2 in [(0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)]:
-        T[p0, 3 + p1, 6 + p2] = 1.0
-    return T
+The previous run_benchmarks.py compared optimizers with different starting
+vectors and iteration budgets. This entry point now delegates to the matched-
+initialisation, residual-call-budget harness in benchmark_fair.py.
+"""
+from benchmark_fair import main
 
 
 if __name__ == "__main__":
-    device = torch.device("cpu")
-    t0 = time.time()
-    w1 = sum(int(solve_real_tensor(get_2x2_matmul_tensor(device), 7, 6.0, 9000 + s)[0] < 1e-12) for s in range(25))
-    w2 = sum(int(solve_real_tensor(get_3x3_permanent_tensor(device), 4, 40.0, 9500 + s)[0] < 1e-12) for s in range(25))
-    print(f"Done ({time.time()-t0:.1f}s) | 2x2 Strassen: {w1}/25 ({w1*4}%) | 3x3 Permanent: {w2}/25 ({w2*4}%)")
-
-
+    main()
