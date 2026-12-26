@@ -795,6 +795,7 @@ class NeuroGeometricEngine:
     def solve_real_tensor(
         self, T, rank, bound=40.0, seed=42, steps=150, restart_every=50, tol=1e-12,
         *, return_diagnostics=False, initial_parameters=None,
+        use_deflation=True, use_restarts=True,
     ):
         result = solve_real_tensor(
             T.to(self.device),
