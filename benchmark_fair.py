@@ -213,6 +213,8 @@ def run_case(
         "accepted_steps": int(engine_diag["accepted_steps"]),
         "rejected_steps": int(engine_diag["rejected_steps"]),
         "restarts": int(engine_diag["restarts"]),
+        "deflation_active_steps": int(engine_diag["deflation_active_steps"]),
+        "ghost_count_peak": int(engine_diag["ghost_count_peak"]),
         "mean_damping_action": float(sum(x["damping_action"] for x in policy_trace) / max(1, len(policy_trace))),
         "mean_deflation_action": float(sum(x["deflation_action"] for x in policy_trace) / max(1, len(policy_trace))),
     }
@@ -246,6 +248,8 @@ def run_case(
         "accepted_steps": int(no_nav_diag["accepted_steps"]),
         "rejected_steps": int(no_nav_diag["rejected_steps"]),
         "restarts": int(no_nav_diag["restarts"]),
+        "deflation_active_steps": int(no_nav_diag["deflation_active_steps"]),
+        "ghost_count_peak": int(no_nav_diag["ghost_count_peak"]),
         "mean_damping_action": float(sum(x["damping_action"] for x in no_nav_diag.get("policy_trace", [])) / max(1, len(no_nav_diag.get("policy_trace", [])))),
         "mean_deflation_action": float(sum(x["deflation_action"] for x in no_nav_diag.get("policy_trace", [])) / max(1, len(no_nav_diag.get("policy_trace", [])))),
     }
@@ -281,6 +285,8 @@ def run_case(
         "accepted_steps": int(plain_diag["accepted_steps"]),
         "rejected_steps": int(plain_diag["rejected_steps"]),
         "restarts": int(plain_diag["restarts"]),
+        "deflation_active_steps": int(plain_diag["deflation_active_steps"]),
+        "ghost_count_peak": int(plain_diag["ghost_count_peak"]),
     }
 
     budget = max(2, int(engine_diag["residual_evaluations"]))
@@ -318,8 +324,68 @@ def summarize(rows: List[Dict[str, object]]):
             "median_wall_seconds": float(median(
                 float(item["wall_seconds"]) for item in group
             )),
+            "total_restarts": int(sum(int(item.get("restarts", 0)) for item in group)),
+            "median_deflation_active_steps": float(median(
+                int(item.get("deflation_active_steps", 0)) for item in group
+            )),
+            "max_ghost_count": int(max(int(item.get("ghost_count_peak", 0)) for item in group)),
         })
     return summary
+
+
+def paired_policy_summary(rows: List[Dict[str, object]]):
+    """Compare learned and neutral policy on matching problem/seed runs."""
+    result = []
+    problems = sorted({str(row["problem"]) for row in rows})
+    for problem in problems:
+        full = {
+            int(row["seed"]): row for row in rows
+            if row["problem"] == problem and row["method"] == "NGMD-full"
+        }
+        neutral = {
+            int(row["seed"]): row for row in rows
+            if row["problem"] == problem and row["method"] == "NGMD-no-navigator"
+        }
+        common = sorted(set(full) & set(neutral))
+        if not common:
+            continue
+        eval_delta = [
+            int(full[seed]["residual_evaluations"]) -
+            int(neutral[seed]["residual_evaluations"])
+            for seed in common
+        ]
+        wall_delta = [
+            float(full[seed]["wall_seconds"]) -
+            float(neutral[seed]["wall_seconds"])
+            for seed in common
+        ]
+        result.append({
+            "problem": problem,
+            "paired_seeds": len(common),
+            "full_policy_successes": sum(bool(full[seed]["success_1e-12"]) for seed in common),
+            "neutral_policy_successes": sum(bool(neutral[seed]["success_1e-12"]) for seed in common),
+            "full_policy_fewer_residual_calls": sum(value < 0 for value in eval_delta),
+            "neutral_policy_fewer_residual_calls": sum(value > 0 for value in eval_delta),
+            "equal_residual_calls": sum(value == 0 for value in eval_delta),
+            "median_residual_call_delta_full_minus_neutral": float(median(eval_delta)),
+            "mean_residual_call_delta_full_minus_neutral": float(sum(eval_delta) / len(eval_delta)),
+            "median_wall_seconds_delta_full_minus_neutral": float(median(wall_delta)),
+            "full_policy_total_residual_calls": int(sum(
+                int(full[seed]["residual_evaluations"]) for seed in common
+            )),
+            "neutral_policy_total_residual_calls": int(sum(
+                int(neutral[seed]["residual_evaluations"]) for seed in common
+            )),
+            "full_policy_total_restarts": int(sum(int(full[seed].get("restarts", 0)) for seed in common)),
+            "neutral_policy_total_restarts": int(sum(int(neutral[seed].get("restarts", 0)) for seed in common)),
+            "full_policy_total_deflation_active_steps": int(sum(
+                int(full[seed].get("deflation_active_steps", 0)) for seed in common
+            )),
+            "neutral_policy_total_deflation_active_steps": int(sum(
+                int(neutral[seed].get("deflation_active_steps", 0)) for seed in common
+            )),
+        })
+    return result
 
 
 def main():
@@ -367,11 +433,14 @@ def main():
         "methodology": {
             "initialization": "Identical real-CP parameter vector for all methods per problem and seed.",
             "budget": "Baselines receive the full NGMD run's observed residual-function call count.",
-            "reported_cost": "Residual-function calls, Jacobian calls and wall time; not a FLOP-equivalence claim.",
+            "reported_cost": "Residual-function calls, Jacobian calls, gradient calls and wall time; not a FLOP-equivalence claim.",
+            "policy_comparison": "The learned navigator and neutral-policy run are paired on identical initial parameters per problem and seed.",
+            "deflation_activity": "Every run reports whether ghost repulsion actually activated; zero active steps means this benchmark does not test deflation effectiveness.",
             "limitation": "Nonconvex runs remain seed-dependent; reconstruction success is an upper-bound witness, not a minimal-rank proof.",
         },
         "results": rows,
         "summary": summarize(rows),
+        "paired_policy_summary": paired_policy_summary(rows),
     }
     with open(args.output, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, indent=2)
