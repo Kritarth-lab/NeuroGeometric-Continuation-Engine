@@ -19,7 +19,7 @@ remain unchanged.
   unrestricted coefficients.
 - Added a reproducible explicit CP initial-vector API that does not mutate PyTorch's global RNG state.
 - Added residual/Jacobian evaluation counters to real-solver diagnostics.
-- Added `benchmark_fair.py`: Strassen and 3×3 permanent runs use identical initial parameter vectors across NGMD, a no-navigator ablation, fixed LM, Adam and L-BFGS. Baselines receive an evaluation-call budget calibrated from the full NGMD run; each row reports evaluation counts and wall time.
+- Added `benchmark_fair.py`: Strassen and 3×3 permanent runs use identical initial parameter vectors across NGMD, a no-navigator ablation, plain LM without ghosts/restarts, fixed LM, Adam and L-BFGS. Baselines receive an evaluation-call budget calibrated from the full NGMD run; each row reports evaluation counts and wall time.
 - Added input validation and finite-value diagnostics.
 - Made row normalization safe inside `torch.func.jacrev` transforms; finite targets are checked at solver boundaries.
 - Prevented import-time changes to PyTorch's global default dtype; policy models explicitly use float64.
