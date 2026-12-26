@@ -17,6 +17,7 @@ import csv
 import json
 import os
 import time
+from statistics import median
 from typing import Callable, Dict, List, Optional
 
 import torch
@@ -72,6 +73,7 @@ def _result(name, parameters, residual_fn, calls, jacobian_calls, start_time, ex
         "success_1e-12": bool(error < 1e-12),
         "residual_evaluations": int(calls["residual"]),
         "jacobian_evaluations": int(jacobian_calls),
+        "gradient_evaluations": 0,
         "wall_seconds": float(time.perf_counter() - start_time),
     }
     if extra:
@@ -85,15 +87,18 @@ def run_adam(target, rank, bound, initial, budget: int, lr: float = 0.025):
     optimizer = torch.optim.Adam([parameters], lr=lr)
     start = time.perf_counter()
 
+    gradient_evaluations = 0
     for _ in range(max(0, int(budget) - 1)):
         optimizer.zero_grad(set_to_none=True)
         residual = residual_fn(parameters)
         loss = torch.mean(residual.square())
         loss.backward()
+        gradient_evaluations += 1
         optimizer.step()
 
     return _result("Adam", parameters.detach(), residual_fn, calls, 0, start,
-                   {"evaluation_budget": int(budget)})
+                   {"evaluation_budget": int(budget),
+                    "gradient_evaluations": gradient_evaluations})
 
 
 def run_lbfgs(target, rank, bound, initial, budget: int):
@@ -121,7 +126,8 @@ def run_lbfgs(target, rank, bound, initial, budget: int):
 
     optimizer.step(closure)
     return _result("L-BFGS", parameters.detach(), residual_fn, calls, 0, start,
-                   {"evaluation_budget": int(budget)})
+                   {"evaluation_budget": int(budget),
+                    "gradient_evaluations": max(0, int(calls["residual"]) - 1)})
 
 
 def run_fixed_lm(target, rank, bound, initial, budget: int, damping: float = 1e-3):
@@ -164,7 +170,8 @@ def run_fixed_lm(target, rank, bound, initial, budget: int, damping: float = 1e-
             break
 
     return _result("Fixed-LM", parameters, residual_fn, calls, jacobian_calls, start,
-                   {"evaluation_budget": int(budget), "fixed_damping": float(damping)})
+                   {"evaluation_budget": int(budget), "fixed_damping": float(damping),
+                    "gradient_evaluations": 0})
 
 
 def run_case(
@@ -199,6 +206,7 @@ def run_case(
         "success_1e-12": bool(engine_error < 1e-12),
         "residual_evaluations": int(engine_diag["residual_evaluations"]),
         "jacobian_evaluations": int(engine_diag["jacobian_evaluations"]),
+        "gradient_evaluations": 0,
         "wall_seconds": float(engine_seconds),
         "evaluation_budget": int(engine_diag["residual_evaluations"]),
         "navigator": engine_diag["navigator"],
@@ -226,6 +234,7 @@ def run_case(
         "success_1e-12": bool(no_nav_error < 1e-12),
         "residual_evaluations": int(no_nav_diag["residual_evaluations"]),
         "jacobian_evaluations": int(no_nav_diag["jacobian_evaluations"]),
+        "gradient_evaluations": 0,
         "wall_seconds": float(time.perf_counter() - start),
         "evaluation_budget": int(no_nav_diag["residual_evaluations"]),
         "navigator": no_nav_diag["navigator"],
@@ -253,13 +262,19 @@ def summarize(rows: List[Dict[str, object]]):
             "method": method,
             "runs": len(group),
             "successes": sum(bool(item["success_1e-12"]) for item in group),
-            "median_error": sorted(errors)[len(errors) // 2],
-            "median_residual_evaluations": sorted(
+            "median_error": float(median(errors)),
+            "median_residual_evaluations": float(median(
                 int(item["residual_evaluations"]) for item in group
-            )[len(group) // 2],
-            "median_wall_seconds": sorted(
+            )),
+            "median_jacobian_evaluations": float(median(
+                int(item["jacobian_evaluations"]) for item in group
+            )),
+            "median_gradient_evaluations": float(median(
+                int(item["gradient_evaluations"]) for item in group
+            )),
+            "median_wall_seconds": float(median(
                 float(item["wall_seconds"]) for item in group
-            )[len(group) // 2],
+            )),
         })
     return summary
 
