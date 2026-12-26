@@ -35,7 +35,7 @@ Complex 4×4×4 Quaternion Multiplication rank-7 reconstruction (quaternion_rank
 ## Quick Start
 ```bash
 pip install -r requirements.txt
-python run_benchmarks.py
+python run_benchmarks.py --seeds 5 --steps 100
 ```
 
 ## Controlled benchmark (development branch)
