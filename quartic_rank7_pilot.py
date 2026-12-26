@@ -14,8 +14,10 @@ import platform
 import torch
 
 from waring_ternary_quartic import (
-    bbo_rank7_typical_example,
+    bbo_hyperbolic_rank7_lower_bound_example,
+    exact_xyz_line_product_rank7_decomposition,
     numerical_catalecticant_signature,
+    verify_exact_xyz_line_product_rank7_control,
     solve_real_ternary_quartic,
     verify_ternary_quartic_decomposition,
 )
@@ -32,8 +34,10 @@ def main() -> None:
     if args.trials < 1 or args.steps < 1:
         parser.error("--trials and --steps must be positive")
 
-    target = bbo_rank7_typical_example()
+    target = bbo_hyperbolic_rank7_lower_bound_example()
     signature = numerical_catalecticant_signature(target)
+    exact_target, exact_forms, exact_weights = exact_xyz_line_product_rank7_decomposition()
+    exact_control = verify_exact_xyz_line_product_rank7_control()
     error, forms, weights, diagnostics = solve_real_ternary_quartic(
         target,
         rank=7,
@@ -55,6 +59,17 @@ def main() -> None:
         "pytorch": torch.__version__,
         "device": str(target.device),
         "target_coefficients": target.tolist(),
+        "exact_rational_rank7_control": {
+            "polynomial": "x*y*z*(x+y+z)",
+            "citation": "Michałek, Moon, Sturmfels and Ventura, Real rank geometry of ternary forms (2017), Example 4.4",
+            "exact_identity": "12xyz(x+y+z)=x^4+y^4+z^4-(x+y)^4-(x+z)^4-(y+z)^4+(x+y+z)^4",
+            "passed": bool(exact_control["exact_match"]),
+            "rank_terms": int(exact_control["rank_terms"]),
+            "target_coefficients": [str(value) for value in exact_target],
+            "linear_forms": exact_forms,
+            "weights": [str(value) for value in exact_weights],
+            "max_abs_residual": str(exact_control["max_abs_residual"]),
+        },
         "catalecticant_signature_diagnostic": signature["signature"],
         "catalecticant_eigenvalues": signature["eigenvalues"].tolist(),
         "residual_error": float(error),
