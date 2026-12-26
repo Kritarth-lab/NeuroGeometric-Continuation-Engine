@@ -44,7 +44,7 @@ python run_benchmarks.py --seeds 5 --steps 100
 python benchmark_fair.py --seeds 5 --steps 100 --output benchmark_fair_results.json
 ```
 
-The v4 harness compares NGMD, an NGMD no-navigator ablation, fixed LM, Adam and L-BFGS.
+The v4 harness compares NGMD, an NGMD no-navigator ablation, an NGMD plain-LM ablation (no ghosts/restarts), fixed LM, Adam and L-BFGS.
 For each problem and seed, all methods start from the same parameter vector. Baselines are
 given a residual-call budget calibrated from the full NGMD run. The report includes
 per-seed residual error, residual-function calls, Jacobian calls and wall time. This is a
