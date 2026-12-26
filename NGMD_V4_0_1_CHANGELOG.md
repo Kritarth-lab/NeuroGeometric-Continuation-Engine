@@ -26,6 +26,9 @@ remain unchanged.
 - Replaced global RNG resets with local per-solver generators so seeded searches do not perturb the caller's random stream.
 - Added complex-solver residual/Jacobian evaluation counters and an order-2 complex smoke test.
 - Added a deflation-active-step counter and peak ghost count. The main 25-seed benchmark reports whether ghost repulsion actually ran.
+- Tightened real-solver restarts: a large residual alone no longer forces a restart; repeated rejected line-search steps are also required.
+- Added deterministic Gaussian symmetric-matrix sampling to the hyperbolic quartic search, alongside the bounded-integer family.
+- Added `NGMD_V4_BENCHMARK_REPORT.md` and `RANK8_RESEARCH_STRATEGY.md` to preserve the baseline evidence and mathematical direction.
 - Added `NGMD-no-deflation` (restarts retained, ghost repulsion disabled) as a separate ablation from `NGMD-plain-LM` (both restarts and deflation disabled).
 - Added a short-horizon, five-seed stress benchmark to trigger restarts and exercise ghost repulsion on the real Strassen/permanent objectives.
 - Added `hyperbolic_quartic_sweep.py`, a deterministic 20,000-sample exploratory search over symmetric 4x4 determinantal quartics for a (5,1) middle-catalecticant signature.
