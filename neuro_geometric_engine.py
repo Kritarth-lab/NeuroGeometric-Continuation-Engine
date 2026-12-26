@@ -240,6 +240,18 @@ def _unit_normalize(X: torch.Tensor) -> torch.Tensor:
     return X / nrm
 
 
+def _damped_least_squares_from_svd(
+    U: torch.Tensor,
+    singular_values: torch.Tensor,
+    Vh: torch.Tensor,
+    residual: torch.Tensor,
+    damping: float,
+) -> torch.Tensor:
+    """Apply a damped least-squares filter using an already-computed SVD."""
+    filt = singular_values / (singular_values.square() + max(float(damping), 0.0)).clamp_min(1e-300)
+    return -(Vh.mT @ (filt * (U.mT @ residual)))
+
+
 def damped_least_squares(
     J: torch.Tensor,
     residual: torch.Tensor,
@@ -263,8 +275,7 @@ def damped_least_squares(
 
     if method == "svd":
         U, singular_values, Vh = torch.linalg.svd(J, full_matrices=False)
-        filt = singular_values / (singular_values.square() + damping).clamp_min(1e-300)
-        return -(Vh.mT @ (filt * (U.mT @ residual)))
+        return _damped_least_squares_from_svd(U, singular_values, Vh, residual, damping)
 
     if method == "qr":
         n_vars = J.shape[1]
@@ -307,6 +318,26 @@ def _deflation_multiplier_and_grad(
     return multiplier, grad_log
 
 
+def _apply_ghost_repulsion(
+    p: torch.Tensor,
+    delta: torch.Tensor,
+    ghosts: Sequence[torch.Tensor],
+    *,
+    alpha: float = 0.5,
+    learning_rate: float = 0.85,
+) -> torch.Tensor:
+    """Apply the legacy directional repulsion to a precomputed GN direction."""
+    if not ghosts:
+        return learning_rate * delta
+
+    _, grad_log = _deflation_multiplier_and_grad(p, ghosts, alpha=alpha)
+    denom = 1.0 - float(torch.dot(grad_log, delta).item())
+    if abs(denom) < 1e-3:
+        denom = 1e-3 if denom >= 0 else -1e-3
+    tau = max(-3.0, min(3.0, 1.0 / denom))
+    return learning_rate * tau * delta
+
+
 def deflated_gauss_newton_step(
     p: torch.Tensor,
     residual: torch.Tensor,
@@ -320,15 +351,9 @@ def deflated_gauss_newton_step(
 ) -> torch.Tensor:
     """Stable damped GN proposal with the legacy directional repulsion scaling."""
     delta = damped_least_squares(J, residual, damping, method=method)
-    if not ghosts:
-        return learning_rate * delta
-
-    _, grad_log = _deflation_multiplier_and_grad(p, ghosts, alpha=alpha)
-    denom = 1.0 - float(torch.dot(grad_log, delta).item())
-    if abs(denom) < 1e-3:
-        denom = 1e-3 if denom >= 0 else -1e-3
-    tau = max(-3.0, min(3.0, 1.0 / denom))
-    return learning_rate * tau * delta
+    return _apply_ghost_repulsion(
+        p, delta, ghosts, alpha=alpha, learning_rate=learning_rate
+    )
 
 
 # Backward-compatible private name used by earlier experiment notebooks.
@@ -509,14 +534,26 @@ def solve_real_tensor(
         if error < 1e-14:
             break
 
-        _, _, _, weights = unpack_real(p, rank, du, dv, dw, effective_bound)
         diagnostics["ghost_count_peak"] = max(
             int(diagnostics["ghost_count_peak"]), len(ghosts)
         )
         if use_deflation and ghosts:
             diagnostics["deflation_active_steps"] += 1
+
+        # The policy state is built from the actual Jacobian spectrum, not the
+        # CP component weights. Reuse the SVD factors for the LM step when SVD
+        # is the selected backend so the spectral features do not require a
+        # second decomposition.
+        J = jac_fn(p)
+        jacobian_evaluations += 1
+        if str(lm_method).lower() == "svd":
+            svd_u, singular_values, svd_vh = torch.linalg.svd(J, full_matrices=False)
+        else:
+            svd_u = svd_vh = None
+            singular_values = torch.linalg.svdvals(J)
+
         action = _navigator_action(
-            navigator, weights, error, step, steps, ghosts, effective_bound
+            navigator, singular_values, error, step, steps, ghosts, effective_bound
         )
         d_shift = float(torch.tanh(action[0]).item())
         a_shift = float(torch.tanh(action[1]).item())
@@ -527,6 +564,8 @@ def solve_real_tensor(
         diagnostics["policy_trace"].append({
             "step": int(step),
             "error": float(error),
+            "jacobian_sigma_min": float(torch.min(singular_values).item()),
+            "jacobian_sigma_max": float(torch.max(singular_values).item()),
             "damping_action": float(action[0].item()),
             "deflation_action": float(action[1].item()),
             "damping": float(damping),
@@ -534,9 +573,17 @@ def solve_real_tensor(
             "ghost_count": int(len(ghosts)),
         })
 
-        J = jac_fn(p)
-        jacobian_evaluations += 1
-        if use_deflation:
+        if svd_u is not None:
+            base_direction = _damped_least_squares_from_svd(
+                svd_u, singular_values, svd_vh, residual, damping
+            )
+            if use_deflation:
+                direction = _apply_ghost_repulsion(
+                    p, base_direction, ghosts, alpha=alpha, learning_rate=0.85
+                )
+            else:
+                direction = 0.85 * base_direction
+        elif use_deflation:
             direction = deflated_gauss_newton_step(
                 p, residual, J, damping, ghosts, alpha=alpha,
                 learning_rate=0.85, method=lm_method
