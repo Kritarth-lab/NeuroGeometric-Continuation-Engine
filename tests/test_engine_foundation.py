@@ -238,6 +238,20 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(report["signature"], (4, 2, 0))
         self.assertTrue(report["is_numerical_diagnostic_only"])
 
+    def test_neutral_policy_is_safe_default_for_public_solvers(self):
+        target = torch.zeros((2, 2, 2), dtype=torch.float64)
+        _, _, diagnostics = solve_real_tensor(
+            target, rank=1, steps=2, return_diagnostics=True
+        )
+        self.assertEqual(diagnostics["navigator"], "neutral:no-path")
+
+        engine = NeuroGeometricEngine(device="cpu")
+        self.assertIsNone(engine.navigator_path)
+        _, _, engine_diagnostics = engine.solve_real_tensor(
+            target, rank=1, steps=2, return_diagnostics=True
+        )
+        self.assertEqual(engine_diagnostics["navigator"], "neutral:no-path")
+
     def test_public_wrapper_is_importable_at_module_scope(self):
         engine = NeuroGeometricEngine(device="cpu", navigator_path=None)
         self.assertEqual(str(engine.device), "cpu")
