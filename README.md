@@ -48,8 +48,9 @@ The v4 harness compares NGMD, an NGMD no-navigator ablation, an NGMD plain-LM ab
 For each problem and seed, all methods start from the same parameter vector. Baselines are
 given a residual-call budget calibrated from the full NGMD run. The report includes
 per-seed residual error, residual/Jacobian/gradient calls, wall time, restart counts and
-ghost-deflation activity. A separate short-horizon pilot forces branch restarts to exercise
-ghost repulsion. Residual-call budgets are transparent resource controls, not a strict
+ghost-deflation activity. A deterministic forced-stagnation regression test exercises the
+restart and ghost path; natural short-horizon runs are separately reported and do not always
+activate it. Residual-call budgets are transparent resource controls, not a strict
 FLOP-equivalence claim.
 
 ## Navigator checkpoint provenance
@@ -57,8 +58,12 @@ FLOP-equivalence claim.
 The tracked `navigator_v1.pt` loads as the 8-feature actor/critic model used by the current
 core engine. The published notebook training cell with the same checkpoint filename defines
 a different 34-feature legacy policy. The repository does not yet explain this version history
-or provide reproducible training provenance for the 8-feature weights. Loading compatibility
-is not behavioral validation. See [NAVIGATOR_PROVENANCE.md](NAVIGATOR_PROVENANCE.md).
+or provide reproducible training provenance for the 8-feature weights. Loading compatibility is not behavioral validation. The current v4 public solver APIs default to
+neutral controls; pass `nav_path="navigator_v1.pt"` (or
+`navigator_path="navigator_v1.pt"` on the object wrapper) to opt in to the historical checkpoint.
+The corrected matched-start comparison found equal success counts but about 20.8% more residual
+calls for the learned checkpoint than neutral control. See [NAVIGATOR_PROVENANCE.md](NAVIGATOR_PROVENANCE.md)
+and [NGMD_V4_BENCHMARK_REPORT.md](NGMD_V4_BENCHMARK_REPORT.md).
 
 ## Real ternary quartic tools
 
