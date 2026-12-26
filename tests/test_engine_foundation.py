@@ -24,6 +24,7 @@ from neuro_geometric_engine import (
     NeuroGeometricEngine,
     _LegacyNotebookNavigator,
     damped_least_squares,
+    deflated_gauss_newton_step,
     load_navigator,
     initialize_real_parameters,
     solve_complex_tensor,
@@ -320,7 +321,26 @@ class FoundationTests(unittest.TestCase):
         self.assertFalse(diagnostics["use_deflation"])
         self.assertFalse(diagnostics["use_restarts"])
         self.assertEqual(diagnostics["restarts"], 0)
+        self.assertEqual(diagnostics["deflation_active_steps"], 0)
+        self.assertEqual(diagnostics["ghost_count_peak"], 0)
         self.assertTrue(all(item["ghost_count"] == 0 for item in diagnostics["policy_trace"]))
+
+    def test_ghost_repulsion_changes_the_damped_step_when_ghost_exists(self):
+        point = torch.zeros(2, dtype=torch.float64)
+        ghost = torch.tensor([1.0, 0.0], dtype=torch.float64)
+        jacobian = torch.eye(2, dtype=torch.float64)
+        residual = torch.tensor([1.0, 0.0], dtype=torch.float64)
+        plain = deflated_gauss_newton_step(
+            point, residual, jacobian, 1e-2, [],
+            alpha=0.5, learning_rate=0.85, method="svd",
+        )
+        repelled = deflated_gauss_newton_step(
+            point, residual, jacobian, 1e-2, [ghost],
+            alpha=0.5, learning_rate=0.85, method="svd",
+        )
+        self.assertTrue(torch.isfinite(repelled).all())
+        self.assertGreater(float(torch.linalg.vector_norm(repelled - plain)), 1e-8)
+        self.assertLess(float(torch.linalg.vector_norm(repelled)), float(torch.linalg.vector_norm(plain)))
 
     def test_nonzero_rank_one_tensor_reconstructs_from_exact_start(self):
         u = torch.tensor([[1.0, 0.0]], dtype=torch.float64)
