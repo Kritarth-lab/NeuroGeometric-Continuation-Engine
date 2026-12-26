@@ -40,10 +40,35 @@ remain unchanged.
 - Clarified in code documentation that the legacy repulsion-scaled step is a heuristic; it is
   not claimed to be an exact Gauss–Newton step for a globally deflated residual map.
 
+## Follow-up hardening on the foundation branch
+
+The subsequent spectral-state audit and corrected benchmark produced these additional changes:
+
+- Corrected the real solver's policy input: the navigator now receives the actual residual-Jacobian
+  singular values rather than the CP component weights.
+- Reuse the Jacobian's SVD factors for the default SVD-based LM direction, and log the minimum
+  and maximum singular values in the policy trace.
+- Added a regression test that independently computes the Jacobian spectrum and checks the
+  navigator's eight input features.
+- Changed the public solver and object-oriented wrapper defaults to deterministic neutral
+  controls. The stored learned checkpoint remains an explicit opt-in because the corrected
+  25-seed matched-start benchmark achieved the same 50/50 success count as neutral control
+  while using about 20.8% more residual evaluations (9,518 versus 7,882).
+- Added a forced-stagnation regression test which exercises the conservative restart and
+  ghost-deflation activation path, in addition to the predicate-only test.
+- Corrected the hyperbolic sweep's documentation and JSON family label so Gaussian matrix
+  samples are not inaccurately described as integer matrices.
+
+The corrected benchmark artifacts belong to workflow
+[51993156169](https://github.com/Kritarth-lab/NeuroGeometric-Continuation-Engine/actions/runs/51993156169).
+The 25-seed benchmark itself explicitly supplies the historical checkpoint to the learned-policy
+arm; changing the public solver default did not disable that controlled comparison.
+
 ## Important limitations
 
 - The navigator adapter is a compatibility layer, not evidence that the learned policy
-  generalizes to unseen tensor families.
+  generalizes to unseen tensor families. The corrected matched-start results do not show
+  a success-rate advantage for the stored checkpoint; neutral control is now the API default.
 - The SVD/QR solvers improve the linear subproblem's numerical treatment; they do not guarantee
   convergence of the nonconvex tensor-factorization problem.
 - The current deflation strategy is retained as a heuristic and needs a separate derivation,
