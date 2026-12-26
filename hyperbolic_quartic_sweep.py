@@ -1,8 +1,9 @@
 """Deterministic exploratory sweep for hyperbolic ternary quartics.
 
 We sample quartics f(x,y,z)=det(x I + y A + z B), where A and B are
-real symmetric 4x4 integer matrices. Such a pencil is hyperbolic with respect
-to [1:0:0], because yA+zB is symmetric and therefore has only real eigenvalues.
+real symmetric 4x4 matrices. Their entries may be bounded integers or
+Gaussian samples. Such a pencil is hyperbolic with respect to [1:0:0],
+because yA+zB is symmetric and therefore has only real eigenvalues.
 
 Bernardi-Blekherman-Ottaviani prove that a hyperbolic ternary quartic with
 middle-catalecticant signature (5,1) has real Waring rank at least 8.
@@ -62,7 +63,7 @@ def determinant_ternary_quartic(
     A: List[List[float]],
     B: List[List[float]],
 ) -> torch.Tensor:
-    """Expand det(x I + y A + z B) exactly over integer coefficients."""
+    """Expand det(x I + y A + z B) by polynomial coefficient arithmetic."""
     total: Dict[Tuple[int, int, int], int] = {}
     for permutation in PERMUTATIONS:
         product: Dict[Tuple[int, int, int], int] = {(0, 0, 0): 1}
@@ -181,7 +182,7 @@ def main() -> None:
     elapsed = time.perf_counter() - start
     payload = {
         "experiment": "hyperbolic determinantal ternary quartic signature sweep",
-        "family": "det(x I + y A + z B), with A and B real symmetric 4x4 integer matrices",
+        "family": "det(x I + y A + z B), with A and B real symmetric 4x4 matrices",
         "hyperbolicity": (
             "By construction: for every real (y,z), yA+zB is symmetric; "
             "the roots in x are the negatives of its real eigenvalues."
