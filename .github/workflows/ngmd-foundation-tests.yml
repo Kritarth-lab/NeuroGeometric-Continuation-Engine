@@ -26,9 +26,14 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Run matched-start benchmark pilot
         run: python benchmark_fair.py --seeds 3 --steps 50 --output /tmp/ngmd-benchmark-pilot.json
-      - name: Upload seed-level benchmark results
+      - name: Run literature rank-7 Waring control
+        run: python quartic_rank7_pilot.py --trials 6 --steps 180 --output /tmp/ngmd-quartic-rank7-pilot.json --checkpoint /tmp/ngmd-quartic-rank7-pilot.pt
+      - name: Upload research pilot results and candidate
         uses: actions/upload-artifact@v4
         with:
-          name: ngmd-v4-matched-start-pilot
-          path: /tmp/ngmd-benchmark-pilot.json
+          name: ngmd-v4-research-pilots
+          path: |
+            /tmp/ngmd-benchmark-pilot.json
+            /tmp/ngmd-quartic-rank7-pilot.json
+            /tmp/ngmd-quartic-rank7-pilot.pt
           if-no-files-found: error
