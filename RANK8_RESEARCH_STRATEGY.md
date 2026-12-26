@@ -37,6 +37,56 @@ This means the hyperbolic-signature route is mathematically strong if a candidat
 but likely difficult. A failure to find one is not evidence that the open rank-8 question has
 a negative answer.
 
+## Literature update: a 2026 geometric route for length-seven decompositions
+
+Alessandro De Paris, *Structures of the Length Seven Power Sum Decompositions of Ternary
+Quartics*, Geometry 2026, 3(4), 20 (published 20 October 2026),
+https://doi.org/10.3390/geometry3040020, develops a projective-geometric procedure for
+constructing length-seven power-sum decompositions of ternary quartics.
+
+Its central construction is worth investigating computationally:
+
+1. Choose three independent differential operators \(x^0,x^1,x^2\) and peel off a
+   fourth-power term using the third derivative
+   \(v=\partial_{x^0x^1x^2}f\), when the required non-vanishing conditions hold.
+   The remaining quartic \(g\) satisfies
+   \(\partial_{x^0x^1x^2}g=0\).
+2. Form the quadratic derivatives \(q_i\), associated projective spaces and induced
+   projective maps \(\theta_i\).
+3. Under the proposition's hypotheses (including that the \(q_i\) are not squares, a
+   fixed point of the cyclic composition \(\theta_2\circ\theta_1\circ\theta_0\),
+   and distinct-root conditions), the remaining quartic \(g\) has a six-term
+   decomposition. Reattaching the peeled fourth power gives a seven-term decomposition.
+
+The paper states its algebraic setup over an algebraically closed field of characteristic zero.
+It is therefore **not** a result about maximum typical real rank, and it does not resolve the
+real rank-eight question. It is nevertheless a promising new structural tool for a separate
+rank-seven decomposition-candidate generator.
+
+### Proposed NGMD research experiment: projective-cycle rank-seven scout
+
+Build this as a separate diagnostic module, not as a replacement for the general Waring solver:
+
+- Parameterize rational triples of independent differential directions for rational quartics.
+- Compute the third derivative, the peeled fourth-power term and the residual quartic exactly
+  with rational coefficients.
+- Test the non-square and non-vanishing hypotheses exactly.
+- Construct the three induced projective maps, compute fixed points of their composition,
+  and test the required distinct-root conditions.
+- For every successful real branch, reconstruct all seven linear forms and coefficients,
+  then pass them through the existing exact-rational verifier (or a rigorous real-algebraic
+  certificate when coefficients are not rational).
+
+This is a **candidate-generation and rank-seven diagnostic route only**. Failure of this
+particular sufficient construction does not prove that a quartic has rank at least eight:
+other length-seven decompositions may exist, and the paper's hypotheses are not a complete
+characterization of every rank-seven form. The article's computational observation about the
+number of fixed points is also not a theorem that can be used as a rank certificate.
+
+The new geometric scout complements, rather than replaces, the strongest current rank-eight
+route: find a hyperbolic quartic with exact middle-catalecticant signature \((5,1)\), certify
+that inertia rigorously, and then apply the Bernardi–Blekherman–Ottaviani lower-bound theorem.
+
 ## What has already been implemented
 
 1. `waring_ternary_quartic.py` preserves symmetry by fitting real linear forms and signed
@@ -51,9 +101,15 @@ a negative answer.
    candidate, not exactified and not a new rank proof.
 5. `hyperbolic_quartic_sweep.py` samples (det(xI+yA+zB)) with (A,B) real symmetric
    (4\times4) matrices and records middle-catalecticant signatures.
-6. The first 20,000-sample integer sweep found no ((5,1)) signature. A continuous Gaussian
-   matrix-pencil sweep is now included to probe a broader part of the same determinantal
-   family. Neither finite sweep can prove nonexistence.
+6. The first 20,000-sample integer sweep found no ((5,1)) signature. The Gaussian sweep
+   also found zero (5,1) cases among 20,000 samples. Neither finite sweep can prove
+   nonexistence.
+7. The learned navigator now receives the Jacobian singular spectrum rather than component
+   weights. A 25-seed matched-start comparison after this correction found equal success
+   counts (50/50) for learned and neutral policies, but the learned checkpoint used 9,518
+   residual calls versus 7,882 for neutral control. Public solver defaults are therefore
+   neutral; the historical checkpoint remains opt-in pending reproducible training and
+   evidence of benefit.
 
 ## Next experiments
 
