@@ -26,6 +26,8 @@ remain unchanged.
 - Replaced global RNG resets with local per-solver generators so seeded searches do not perturb the caller's random stream.
 - Added complex-solver residual/Jacobian evaluation counters and an order-2 complex smoke test.
 - Added `waring_ternary_quartic.py`: symmetry-preserving real Waring parameterization, 15-coefficient expansion, independent scalar verifier, normalized scale gauge, damped SVD/QR LM search, and middle-catalecticant signature diagnostics.
+- Added `quartic_rank7_pilot.py`, a reproducible search against the literature's real rank-7 quartic example. It saves both a JSON report and the candidate factors as an artifact.
+- Audited navigator provenance: the tracked checkpoint matches the 8-feature actor/critic class in the current core, while the original notebook's same-named training cell defines a 34-feature model. The training provenance for the stored 8-feature weights is not present in the repository. See `NAVIGATOR_PROVENANCE.md`.
 - Added a literature rank-7 quartic regression target and exact rank-3 Fermat quartic tests.
 - Clarified in code documentation that the legacy repulsion-scaled step is a heuristic; it is
   not claimed to be an exact Gauss–Newton step for a globally deflated residual map.
