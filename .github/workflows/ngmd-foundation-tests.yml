@@ -28,7 +28,9 @@ jobs:
         run: python benchmark_fair.py --seeds 25 --steps 150 --output /tmp/ngmd-benchmark-pilot.json
       - name: Run hyperbolic quartic rank-7 lower-bound search
         run: python quartic_rank7_pilot.py --trials 6 --steps 180 --output /tmp/ngmd-quartic-rank7-pilot.json --checkpoint /tmp/ngmd-quartic-rank7-pilot.pt
-      - name: Upload research pilot results and candidate
+      - name: Run hyperbolic determinantal signature sweep
+        run: python hyperbolic_quartic_sweep.py --samples 20000 --seed 20261226 --radius 3 --output /tmp/ngmd-hyperbolic-signature-sweep.json
+      - name: Upload reproducible research pilots
         uses: actions/upload-artifact@v4
         with:
           name: ngmd-v4-research-pilots
@@ -36,4 +38,5 @@ jobs:
             /tmp/ngmd-benchmark-pilot.json
             /tmp/ngmd-quartic-rank7-pilot.json
             /tmp/ngmd-quartic-rank7-pilot.pt
+            /tmp/ngmd-hyperbolic-signature-sweep.json
           if-no-files-found: error
