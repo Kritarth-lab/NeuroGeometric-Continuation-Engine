@@ -550,7 +550,11 @@ def solve_real_tensor(
 
         if use_restarts and step % int(restart_every) == 0 and step < int(steps):
             current_error = float(torch.linalg.vector_norm(res_fn(p)).item())
-            if current_error > 1e-3 or stall_count >= max(5, restart_every // 2):
+            # A large residual alone is not evidence of stagnation: a solver
+            # may still be making healthy progress. Restart only after repeated
+            # rejected line-search steps while the residual remains material.
+            restart_patience = max(5, int(restart_every) // 2)
+            if current_error > 1e-3 and stall_count >= restart_patience:
                 if use_deflation:
                     ghosts.append(p.detach().clone())
                 diagnostics["restart_events"].append({
