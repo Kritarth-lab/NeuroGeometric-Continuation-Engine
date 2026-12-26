@@ -21,6 +21,10 @@ remain unchanged.
 - Added residual/Jacobian evaluation counters to real-solver diagnostics.
 - Added `benchmark_fair.py`: Strassen and 3×3 permanent runs use identical initial parameter vectors across NGMD, a no-navigator ablation, fixed LM, Adam and L-BFGS. Baselines receive an evaluation-call budget calibrated from the full NGMD run; each row reports evaluation counts and wall time.
 - Added input validation and finite-value diagnostics.
+- Made row normalization safe inside `torch.func.jacrev` transforms; finite targets are checked at solver boundaries.
+- Prevented import-time changes to PyTorch's global default dtype; policy models explicitly use float64.
+- Replaced global RNG resets with local per-solver generators so seeded searches do not perturb the caller's random stream.
+- Added complex-solver residual/Jacobian evaluation counters and an order-2 complex smoke test.
 - Clarified in code documentation that the legacy repulsion-scaled step is a heuristic; it is
   not claimed to be an exact Gauss–Newton step for a globally deflated residual map.
 
