@@ -5,6 +5,7 @@ import unittest
 
 import torch
 
+from benchmark_fair import run_adam, run_fixed_lm, run_lbfgs
 from neuro_geometric_engine import (
     ContinuationNavigator,
     NeuroGeometricEngine,
@@ -115,6 +116,22 @@ class FoundationTests(unittest.TestCase):
                 target, rank=1, steps=1, nav_path=None,
                 initial_parameters=torch.ones(3, dtype=torch.float64),
             )
+
+    def test_benchmark_baselines_accept_same_start_and_report_cost(self):
+        target = torch.zeros((2, 2, 2), dtype=torch.float64)
+        initial = initialize_real_parameters(target, rank=1, seed=17)
+        budget = 6
+        rows = [
+            run_fixed_lm(target, 1, 40.0, initial, budget),
+            run_adam(target, 1, 40.0, initial, budget),
+            run_lbfgs(target, 1, 40.0, initial, budget),
+        ]
+        self.assertEqual({row["method"] for row in rows}, {"Fixed-LM", "Adam", "L-BFGS"})
+        for row in rows:
+            self.assertLess(float(row["error"]), 1e-14)
+            self.assertLessEqual(int(row["residual_evaluations"]), budget)
+            self.assertGreaterEqual(int(row["residual_evaluations"]), 1)
+            self.assertGreaterEqual(float(row["wall_seconds"]), 0.0)
 
     def test_zero_real_tensor_uses_backward_compatible_return(self):
         target = torch.zeros((2, 2, 2), dtype=torch.float64)
