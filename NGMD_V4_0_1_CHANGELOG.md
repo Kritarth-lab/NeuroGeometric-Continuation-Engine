@@ -69,9 +69,10 @@ arm; changing the public solver default did not disable that controlled comparis
 - Added `projective_cycle_rank7_scout.py`, an independent exact-`Fraction` candidate generator
   implementing the rational-real subcase of De Paris (2026), Remarks 1–3 and Proposition 1.
 - The scout accepts a ternary quartic's 15 exact coefficients and an invertible rational
-  3×3 differential frame; it peels a fourth power, constructs the three projective maps and
-  their cycle, tests rational fixed points and rational real roots, then reconstructs six
-  additional fourth powers.
+  3×3 coordinate-frame matrix D (t = D x). The differential operators are the dual basis
+  d/dt_i, so a caller starting from original-coordinate differential direction rows E supplies
+  D = E^{-T}. It peels a fourth power, constructs the three projective maps and their cycle,
+  tests rational fixed points and rational real roots, then reconstructs six additional powers.
 - Every successful seven-term candidate is independently expanded coefficient-by-coefficient
   inside the module and has exact zero residual. Regression tests also pass the returned terms
   to the existing exact rational verifier, including a non-identity rational coordinate frame.
