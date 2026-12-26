@@ -59,12 +59,15 @@ def quartic_coefficients_from_decomposition(
 ) -> torch.Tensor:
     """Differentiable expansion of real fourth powers into 15 monomial coefficients."""
     forms = torch.as_tensor(linear_forms)
-    scalars = torch.as_tensor(weights, dtype=forms.dtype, device=forms.device).reshape(-1)
+    if forms.is_complex():
+        raise TypeError("Real Waring decompositions require real factors and weights.")
+    forms = forms.to(dtype=torch.float64)
+    scalars = torch.as_tensor(weights, dtype=torch.float64, device=forms.device).reshape(-1)
     if forms.ndim != 2 or forms.shape[1] != 3:
         raise ValueError("linear_forms must have shape (rank, 3).")
     if forms.shape[0] != scalars.numel() or forms.shape[0] < 1:
         raise ValueError("weights must have one scalar per linear form.")
-    if forms.is_complex() or scalars.is_complex():
+    if scalars.is_complex():
         raise TypeError("Real Waring decompositions require real factors and weights.")
     if not torch.isfinite(forms).all() or not torch.isfinite(scalars).all():
         raise ValueError("Decomposition parameters must be finite.")
@@ -83,10 +86,13 @@ def canonicalize_waring_terms(
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Normalize each nonzero linear form and transfer its fourth-power scale to its weight."""
     forms = torch.as_tensor(linear_forms)
-    scalars = torch.as_tensor(weights, dtype=forms.dtype, device=forms.device).reshape(-1)
+    if forms.is_complex():
+        raise TypeError("Real Waring decompositions require real parameters.")
+    forms = forms.to(dtype=torch.float64)
+    scalars = torch.as_tensor(weights, dtype=torch.float64, device=forms.device).reshape(-1)
     if forms.ndim != 2 or forms.shape[1] != 3 or forms.shape[0] != scalars.numel():
         raise ValueError("Expected linear_forms=(rank,3) and weights=(rank,).")
-    if forms.is_complex() or scalars.is_complex():
+    if scalars.is_complex():
         raise TypeError("Real Waring decompositions require real parameters.")
     if not torch.isfinite(forms).all() or not torch.isfinite(scalars).all():
         raise ValueError("Decomposition parameters must be finite.")
@@ -199,10 +205,28 @@ def fermat_ternary_quartic() -> torch.Tensor:
         (0, 0, 4): 1.0,
     })
 
+def bbo_rank7_typical_example() -> torch.Tensor:
+    """Literature real ternary quartic with typical rank 7.
+
+    The polynomial is x^4+y^4+z^4-3x^2y^2-3x^2z^2+y^2z^2.
+    The source argument combines real-curve geometry with middle-catalecticant
+    signature (4,2); the signature alone is not a full rank certificate.
+    """
+    return pack_ternary_quartic({
+        (4, 0, 0): 1.0,
+        (0, 4, 0): 1.0,
+        (0, 0, 4): 1.0,
+        (2, 2, 0): -3.0,
+        (2, 0, 2): -3.0,
+        (0, 2, 2): 1.0,
+    })
+
+
 
 __all__ = [
     "TERNARY_QUADRATIC_EXPONENTS",
     "TERNARY_QUARTIC_EXPONENTS",
+    "bbo_rank7_typical_example",
     "canonicalize_waring_terms",
     "fermat_ternary_quartic",
     "middle_catalecticant",
