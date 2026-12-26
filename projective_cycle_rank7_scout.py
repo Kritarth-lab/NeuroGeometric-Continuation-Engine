@@ -2,7 +2,7 @@
 
 This is a candidate generator for a special sufficient construction of a
 seven-term ternary-quartic Waring decomposition. It is deliberately
-rational-only: it searches rational GL(3) direction frames, rational fixed
+rational-only: it searches rational GL(3) coordinate frames, rational fixed
 points of the induced projective cycle, and rational real roots of the three
 binary quadratics. A failed scout is not a rank lower-bound certificate.
 
@@ -119,7 +119,7 @@ def _det3(a: Sequence[Sequence[Fraction]]) -> Fraction:
 def _inverse3(a: Sequence[Sequence[Fraction]]) -> Tuple[Tuple[Fraction, ...], ...]:
     d = _det3(a)
     if d == 0:
-        raise ValueError("The three differential directions must be linearly independent.")
+        raise ValueError("The coordinate-frame matrix must be invertible.")
     cof = []
     for i in range(3):
         row = []
