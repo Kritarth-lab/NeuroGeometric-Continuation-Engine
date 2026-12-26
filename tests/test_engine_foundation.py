@@ -1,4 +1,5 @@
 """Regression tests for the NGMD v4.0.1 foundation branch."""
+import math
 import os
 import tempfile
 import unittest
@@ -6,7 +7,9 @@ import unittest
 import torch
 
 from benchmark_fair import run_adam, run_case, run_fixed_lm, run_lbfgs
+from hyperbolic_quartic_sweep import determinant_ternary_quartic, random_symmetric_matrix
 from waring_ternary_quartic import (
+    TERNARY_QUARTIC_EXPONENTS,
     bbo_hyperbolic_rank7_lower_bound_example,
     canonicalize_waring_terms,
     fermat_ternary_quartic,
@@ -187,6 +190,30 @@ class FoundationTests(unittest.TestCase):
                 torch.ones((1, 3), dtype=torch.float64),
                 torch.ones(1, dtype=torch.complex128),
             )
+
+
+    def test_symmetric_determinantal_quartic_expansion(self):
+        identity = [[1 if i == j else 0 for j in range(4)] for i in range(4)]
+        zero = [[0 for _ in range(4)] for _ in range(4)]
+        coefficients = determinant_ternary_quartic(zero, zero)
+        expected = torch.zeros(15, dtype=torch.float64)
+        expected[0] = 1.0
+        self.assertTrue(torch.equal(coefficients, expected))
+
+        # det(xI + yI) = (x+y)^4, coefficient-by-coefficient.
+        coefficients = determinant_ternary_quartic(identity, zero)
+        expected = torch.zeros(15, dtype=torch.float64)
+        for index, (a, b, c) in enumerate(TERNARY_QUARTIC_EXPONENTS):
+            if c == 0:
+                expected[index] = float(math.comb(4, b))
+        self.assertTrue(torch.equal(coefficients, expected))
+
+    def test_random_symmetric_matrix_sampler_is_reproducible(self):
+        import random
+        first = random_symmetric_matrix(random.Random(123), radius=3)
+        second = random_symmetric_matrix(random.Random(123), radius=3)
+        self.assertEqual(first, second)
+        self.assertTrue(all(first[i][j] == first[j][i] for i in range(4) for j in range(4)))
 
     def test_bbo_rank7_example_middle_catalecticant_signature(self):
         target = bbo_hyperbolic_rank7_lower_bound_example()
