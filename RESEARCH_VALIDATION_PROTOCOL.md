@@ -81,7 +81,9 @@ For every problem and seed:
 
 A residual-function call is not a unit of equal floating-point work across methods.
 Treat evaluation counts, Jacobian/gradient counts and wall time as separate resource measures.
-Add ablations to isolate the learned navigator, deflation, restarts and polishing.
+Add ablations to isolate the learned navigator, deflation, restarts and polishing. The
+benchmark exposes an LM-only path with deflation and restarts disabled so that the role of
+ghost repulsion and branch switching can be measured separately.
 
 ## 5. Rank-22 matrix multiplication search record
 
