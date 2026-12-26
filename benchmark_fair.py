@@ -198,6 +198,7 @@ def run_case(
         return_diagnostics=True,
     )
     engine_seconds = time.perf_counter() - start
+    policy_trace = engine_diag.get("policy_trace", [])
     engine_row = {
         "problem": problem,
         "seed": int(seed),
@@ -210,6 +211,11 @@ def run_case(
         "wall_seconds": float(engine_seconds),
         "evaluation_budget": int(engine_diag["residual_evaluations"]),
         "navigator": engine_diag["navigator"],
+        "accepted_steps": int(engine_diag["accepted_steps"]),
+        "rejected_steps": int(engine_diag["rejected_steps"]),
+        "restarts": int(engine_diag["restarts"]),
+        "mean_damping_action": float(sum(x["damping_action"] for x in policy_trace) / max(1, len(policy_trace))),
+        "mean_deflation_action": float(sum(x["deflation_action"] for x in policy_trace) / max(1, len(policy_trace))),
     }
 
     # Policy ablation: same algorithm, seed, initial vector and iteration cap,
@@ -238,10 +244,48 @@ def run_case(
         "wall_seconds": float(time.perf_counter() - start),
         "evaluation_budget": int(no_nav_diag["residual_evaluations"]),
         "navigator": no_nav_diag["navigator"],
+        "accepted_steps": int(no_nav_diag["accepted_steps"]),
+        "rejected_steps": int(no_nav_diag["rejected_steps"]),
+        "restarts": int(no_nav_diag["restarts"]),
+        "mean_damping_action": float(sum(x["damping_action"] for x in no_nav_diag.get("policy_trace", [])) / max(1, len(no_nav_diag.get("policy_trace", [])))),
+        "mean_deflation_action": float(sum(x["deflation_action"] for x in no_nav_diag.get("policy_trace", [])) / max(1, len(no_nav_diag.get("policy_trace", [])))),
+    }
+
+    # Ablate both ghost repulsion and random restarts to reveal the underlying
+    # adaptive LM path without learned controls or branch switching.
+    start = time.perf_counter()
+    plain_error, _, plain_diag = solve_real_tensor(
+        target,
+        rank=rank,
+        bound=bound,
+        seed=seed,
+        steps=steps,
+        restart_every=max(1, steps // 3),
+        nav_path=None,
+        initial_parameters=initial,
+        return_diagnostics=True,
+        use_deflation=False,
+        use_restarts=False,
+    )
+    plain_row = {
+        "problem": problem,
+        "seed": int(seed),
+        "method": "NGMD-LM-no-deflation",
+        "error": float(plain_error),
+        "success_1e-12": bool(plain_error < 1e-12),
+        "residual_evaluations": int(plain_diag["residual_evaluations"]),
+        "jacobian_evaluations": int(plain_diag["jacobian_evaluations"]),
+        "gradient_evaluations": 0,
+        "wall_seconds": float(time.perf_counter() - start),
+        "evaluation_budget": int(plain_diag["residual_evaluations"]),
+        "navigator": plain_diag["navigator"],
+        "accepted_steps": int(plain_diag["accepted_steps"]),
+        "rejected_steps": int(plain_diag["rejected_steps"]),
+        "restarts": int(plain_diag["restarts"]),
     }
 
     budget = max(2, int(engine_diag["residual_evaluations"]))
-    rows = [engine_row, no_nav_row]
+    rows = [engine_row, no_nav_row, plain_row]
     for runner in (run_fixed_lm, run_adam, run_lbfgs):
         row = runner(target, rank, bound, initial, budget)
         row.update({"problem": problem, "seed": int(seed), "navigator": "not-used"})
