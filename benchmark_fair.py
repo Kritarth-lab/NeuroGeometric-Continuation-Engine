@@ -13,12 +13,11 @@ Example:
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import os
 import time
 from statistics import median
-from typing import Callable, Dict, List, Optional
+from typing import Dict, List, Optional
 
 import torch
 from torch.func import jacrev
