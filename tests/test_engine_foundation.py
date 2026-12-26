@@ -7,7 +7,11 @@ import unittest
 import torch
 
 from benchmark_fair import run_adam, run_case, run_fixed_lm, run_lbfgs
-from hyperbolic_quartic_sweep import determinant_ternary_quartic, random_symmetric_matrix
+from hyperbolic_quartic_sweep import (
+    determinant_ternary_quartic,
+    random_symmetric_matrix,
+    random_symmetric_normal_matrix,
+)
 from waring_ternary_quartic import (
     TERNARY_QUARTIC_EXPONENTS,
     bbo_hyperbolic_rank7_lower_bound_example,
@@ -215,6 +219,16 @@ class FoundationTests(unittest.TestCase):
         second = random_symmetric_matrix(random.Random(123), radius=3)
         self.assertEqual(first, second)
         self.assertTrue(all(first[i][j] == first[j][i] for i in range(4) for j in range(4)))
+
+    def test_random_normal_symmetric_matrix_sampler_is_reproducible(self):
+        import random
+        first = random_symmetric_normal_matrix(random.Random(321), scale=1.5)
+        second = random_symmetric_normal_matrix(random.Random(321), scale=1.5)
+        self.assertEqual(first, second)
+        self.assertTrue(all(first[i][j] == first[j][i] for i in range(4) for j in range(4)))
+        coefficients = determinant_ternary_quartic(first, second)
+        self.assertEqual(coefficients.numel(), 15)
+        self.assertTrue(torch.isfinite(coefficients).all())
 
     def test_bbo_rank7_example_middle_catalecticant_signature(self):
         target = bbo_hyperbolic_rank7_lower_bound_example()
