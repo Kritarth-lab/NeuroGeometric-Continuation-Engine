@@ -98,8 +98,8 @@ class FoundationTests(unittest.TestCase):
     def test_exact_rational_waring_verifier_certifies_and_rejects_float_inputs(self):
         target = [0] * 15
         target[0] = 1
-        target[5] = 1
-        target[-1] = 1
+        target[10] = 1
+        target[14] = 1
         report = verify_exact_rational_ternary_quartic(
             target,
             [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
