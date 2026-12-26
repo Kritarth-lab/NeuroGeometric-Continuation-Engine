@@ -11,6 +11,7 @@ from neuro_geometric_engine import (
     _LegacyNotebookNavigator,
     damped_least_squares,
     load_navigator,
+    initialize_real_parameters,
     solve_real_tensor,
 )
 
@@ -80,6 +81,40 @@ class FoundationTests(unittest.TestCase):
     def test_missing_navigator_uses_neutral_fallback(self):
         loaded, kind = load_navigator(None, torch.device("cpu"), strict=True)
         self.assertEqual(kind, "neutral:no-path")
+
+    def test_initializer_is_reproducible_and_preserves_global_rng(self):
+        target = torch.ones((2, 3, 2), dtype=torch.float64)
+        torch.manual_seed(1234)
+        state_before = torch.random.get_rng_state().clone()
+        first = initialize_real_parameters(target, rank=2, seed=99)
+        state_after = torch.random.get_rng_state()
+        second = initialize_real_parameters(target, rank=2, seed=99)
+        self.assertTrue(torch.equal(state_before, state_after))
+        self.assertTrue(torch.equal(first, second))
+        self.assertEqual(first.numel(), 2 * (2 + 3 + 2 + 1))
+        self.assertTrue(torch.equal(first[-2:], torch.zeros(2, dtype=torch.float64)))
+
+    def test_explicit_initial_parameters_and_evaluation_diagnostics(self):
+        target = torch.zeros((2, 2, 2), dtype=torch.float64)
+        initial = initialize_real_parameters(target, rank=1, seed=321)
+        result = solve_real_tensor(
+            target,
+            rank=1,
+            seed=999,
+            steps=2,
+            nav_path=None,
+            initial_parameters=initial,
+            return_diagnostics=True,
+        )
+        error, solution, diagnostics = result
+        self.assertLess(error, 1e-14)
+        self.assertGreaterEqual(diagnostics["residual_evaluations"], 2)
+        self.assertEqual(diagnostics["jacobian_evaluations"], 0)
+        with self.assertRaises(ValueError):
+            solve_real_tensor(
+                target, rank=1, steps=1, nav_path=None,
+                initial_parameters=torch.ones(3, dtype=torch.float64),
+            )
 
     def test_zero_real_tensor_uses_backward_compatible_return(self):
         target = torch.zeros((2, 2, 2), dtype=torch.float64)
