@@ -599,7 +599,10 @@ def exact_projective_cycle_rank7_scout(
             }
         return {
             "status": "fixed_points_fail_real_rational_root_conditions",
-            "reason": last_reasons[-1] if last_reasons else "Every rational fixed point failed the real rational-root/open-condition checks.",
+            "reason": last_reasons[-1] if last_reasons else (
+                "Every rational fixed point tested failed the real rational-root/open-condition checks. "
+                "For a scalar cycle matrix, the scout tests a finite deterministic sample because every projective point is fixed."
+            ),
             "theta_matrices": theta,
             "cycle_matrix": cycle,
         }
