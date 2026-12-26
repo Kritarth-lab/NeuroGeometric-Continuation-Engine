@@ -5,7 +5,7 @@ import unittest
 
 import torch
 
-from benchmark_fair import run_adam, run_fixed_lm, run_lbfgs
+from benchmark_fair import run_adam, run_case, run_fixed_lm, run_lbfgs
 from neuro_geometric_engine import (
     ContinuationNavigator,
     NeuroGeometricEngine,
@@ -149,6 +149,21 @@ class FoundationTests(unittest.TestCase):
         self.assertLess(error, 1e-14)
         self.assertTrue(torch.allclose(reconstructed, target, atol=1e-14, rtol=1e-14))
         self.assertTrue(diagnostics["finite"])
+
+    def test_benchmark_case_runs_end_to_end_on_known_zero_tensor(self):
+        target = torch.zeros((2, 2, 2), dtype=torch.float64)
+        rows = run_case(
+            "test_zero", target, rank=1, bound=40.0, seed=19,
+            steps=2, navigator_path=None,
+        )
+        self.assertEqual(
+            {row["method"] for row in rows},
+            {"NGMD-full", "NGMD-no-navigator", "Fixed-LM", "Adam", "L-BFGS"},
+        )
+        for row in rows:
+            self.assertLess(float(row["error"]), 1e-14)
+            self.assertGreaterEqual(int(row["residual_evaluations"]), 1)
+            self.assertIn("gradient_evaluations", row)
 
     def test_complex_solver_smoke_and_rng_isolation(self):
         target = torch.zeros((2, 2), dtype=torch.complex128)
