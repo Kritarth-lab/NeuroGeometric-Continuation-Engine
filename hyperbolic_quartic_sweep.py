@@ -22,7 +22,7 @@ import json
 import math
 import random
 import time
-from typing import Dict, Iterable, List, Tuple
+from typing import Dict, List, Tuple
 
 import torch
 
@@ -46,10 +46,10 @@ def permutation_sign(permutation: Tuple[int, ...]) -> int:
 
 
 def multiply_polynomials(
-    left: Dict[Tuple[int, int, int], int],
-    right: Dict[Tuple[int, int, int], int],
-) -> Dict[Tuple[int, int, int], int]:
-    result: Dict[Tuple[int, int, int], int] = {}
+    left: Dict[Tuple[int, int, int], float],
+    right: Dict[Tuple[int, int, int], float],
+) -> Dict[Tuple[int, int, int], float]:
+    result: Dict[Tuple[int, int, int], float] = {}
     for alpha, a_value in left.items():
         for beta, b_value in right.items():
             gamma = tuple(alpha[i] + beta[i] for i in range(3))
@@ -59,8 +59,8 @@ def multiply_polynomials(
 
 
 def determinant_ternary_quartic(
-    A: List[List[int]],
-    B: List[List[int]],
+    A: List[List[float]],
+    B: List[List[float]],
 ) -> torch.Tensor:
     """Expand det(x I + y A + z B) exactly over integer coefficients."""
     total: Dict[Tuple[int, int, int], int] = {}
@@ -71,9 +71,9 @@ def determinant_ternary_quartic(
             if row == column:
                 linear[(1, 0, 0)] = 1
             if A[row][column] != 0:
-                linear[(0, 1, 0)] = int(A[row][column])
+                linear[(0, 1, 0)] = float(A[row][column])
             if B[row][column] != 0:
-                linear[(0, 0, 1)] = int(B[row][column])
+                linear[(0, 0, 1)] = float(B[row][column])
             product = multiply_polynomials(product, linear)
 
         sign = permutation_sign(permutation)
@@ -88,6 +88,17 @@ def random_symmetric_matrix(rng: random.Random, radius: int) -> List[List[int]]:
     for row in range(4):
         for column in range(row, 4):
             value = rng.randint(-radius, radius)
+            matrix[row][column] = value
+            matrix[column][row] = value
+    return matrix
+
+
+def random_symmetric_normal_matrix(rng: random.Random, scale: float = 1.0) -> List[List[float]]:
+    """Sample a real symmetric 4x4 matrix with independent Gaussian upper triangle."""
+    matrix = [[0.0 for _ in range(4)] for _ in range(4)]
+    for row in range(4):
+        for column in range(row, 4):
+            value = float(rng.gauss(0.0, float(scale)))
             matrix[row][column] = value
             matrix[column][row] = value
     return matrix
@@ -110,11 +121,13 @@ def main() -> None:
     parser.add_argument("--samples", type=int, default=20000)
     parser.add_argument("--seed", type=int, default=20261226)
     parser.add_argument("--radius", type=int, default=3)
+    parser.add_argument("--distribution", choices=("integer", "normal"), default="integer")
+    parser.add_argument("--normal-scale", type=float, default=1.0)
     parser.add_argument("--relative-tolerance", type=float, default=1e-9)
     parser.add_argument("--output", default="hyperbolic_quartic_sweep.json")
     args = parser.parse_args()
-    if args.samples < 1 or args.radius < 1 or args.relative_tolerance <= 0:
-        parser.error("--samples, --radius and --relative-tolerance must be positive")
+    if args.samples < 1 or args.radius < 1 or args.relative_tolerance <= 0 or args.normal_scale <= 0:
+        parser.error("--samples, --radius, --normal-scale and --relative-tolerance must be positive")
 
     rng = random.Random(int(args.seed))
     counts: Dict[str, int] = {}
@@ -124,8 +137,12 @@ def main() -> None:
     start = time.perf_counter()
 
     for sample_index in range(int(args.samples)):
-        A = random_symmetric_matrix(rng, int(args.radius))
-        B = random_symmetric_matrix(rng, int(args.radius))
+        if args.distribution == "integer":
+            A = random_symmetric_matrix(rng, int(args.radius))
+            B = random_symmetric_matrix(rng, int(args.radius))
+        else:
+            A = random_symmetric_normal_matrix(rng, float(args.normal_scale))
+            B = random_symmetric_normal_matrix(rng, float(args.normal_scale))
         coefficients = determinant_ternary_quartic(A, B)
         signature, eigenvalues, threshold = classify_signature(
             coefficients, float(args.relative_tolerance)
@@ -172,7 +189,9 @@ def main() -> None:
         "seed": int(args.seed),
         "samples_requested": int(args.samples),
         "samples_evaluated": int(sum(counts.values())),
-        "integer_radius": int(args.radius),
+        "distribution": args.distribution,
+        "integer_radius": int(args.radius) if args.distribution == "integer" else None,
+        "normal_scale": float(args.normal_scale) if args.distribution == "normal" else None,
         "relative_eigenvalue_tolerance": float(args.relative_tolerance),
         "signature_counts": counts,
         "target_signature_5_1_hits": len(hits),
