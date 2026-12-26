@@ -523,12 +523,67 @@ def bbo_rank7_typical_example() -> torch.Tensor:
     })
 
 
+def xyz_line_product_ternary_quartic() -> torch.Tensor:
+    """Return f=xyz(x+y+z), a literature rank-7 real ternary quartic."""
+    return pack_ternary_quartic({
+        (2, 1, 1): 1.0,
+        (1, 2, 1): 1.0,
+        (1, 1, 2): 1.0,
+    })
+
+
+def exact_xyz_line_product_rank7_decomposition():
+    """Return the exact rational 7-term identity for xyz(x+y+z).
+
+    12 xyz(x+y+z) = x^4+y^4+z^4
+        -(x+y)^4-(x+z)^4-(y+z)^4+(x+y+z)^4.
+
+    The real-rank-7 example and identity are recorded in
+    Michałek, Moon, Sturmfels and Ventura, Real rank geometry of ternary forms,
+    Example 4.4 (2017). This is an exact upper-bound witness; the cited
+    literature supplies the rank-7 classification.
+    """
+    from fractions import Fraction
+
+    target = [
+        Fraction(1, 1) if exponent in {(2, 1, 1), (1, 2, 1), (1, 1, 2)}
+        else Fraction(0, 1)
+        for exponent in TERNARY_QUARTIC_EXPONENTS
+    ]
+    forms = [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+        [1, 1, 0],
+        [1, 0, 1],
+        [0, 1, 1],
+        [1, 1, 1],
+    ]
+    weights = [
+        Fraction(1, 12),
+        Fraction(1, 12),
+        Fraction(1, 12),
+        Fraction(-1, 12),
+        Fraction(-1, 12),
+        Fraction(-1, 12),
+        Fraction(1, 12),
+    ]
+    return target, forms, weights
+
+
+def verify_exact_xyz_line_product_rank7_control() -> Dict[str, object]:
+    """Run the independent exact-rational verifier on the literature identity."""
+    target, forms, weights = exact_xyz_line_product_rank7_decomposition()
+    return verify_exact_rational_ternary_quartic(target, forms, weights)
+
+
 
 __all__ = [
     "TERNARY_QUADRATIC_EXPONENTS",
     "TERNARY_QUARTIC_EXPONENTS",
     "bbo_rank7_typical_example",
     "canonicalize_waring_terms",
+    "exact_xyz_line_product_rank7_decomposition",
     "fermat_ternary_quartic",
     "initialize_waring_parameters",
     "middle_catalecticant",
@@ -538,5 +593,7 @@ __all__ = [
     "solve_real_ternary_quartic",
     "unpack_ternary_quartic",
     "verify_exact_rational_ternary_quartic",
+    "verify_exact_xyz_line_product_rank7_control",
+    "xyz_line_product_ternary_quartic",
     "verify_ternary_quartic_decomposition",
 ]
