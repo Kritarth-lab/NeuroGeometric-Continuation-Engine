@@ -40,6 +40,24 @@ independent reconstruction check and, for minimality, a lower-bound proof.
 
 ## 3. Real symmetric Waring rank experiments
 
+Use the rational control identity
+\[
+12xyz(x+y+z)=x^4+y^4+z^4-(x+y)^4-(x+z)^4-(y+z)^4+(x+y+z)^4
+\]
+as an exact seven-term benchmark. It is independently checked with Fraction arithmetic.
+Michałek, Moon, Sturmfels and Ventura, *Real rank geometry of ternary forms* (2017),
+Example 4.4, identify this form as having real Waring rank 7:
+https://arxiv.org/abs/1601.06654
+
+A second, hyperbolic benchmark is
+\(x^4+y^4+z^4-3x^2y^2-3x^2z^2+y^2z^2\), Example 4.10 of Bernardi,
+Blekherman and Ottaviani, *On real typical ranks* (2018). They give a lower-bound
+argument using hyperbolicity and middle-catalecticant signature \((4,2)\).
+A numerical seven-term fit is an upper-bound candidate; it should be combined with
+the theorem's lower-bound argument rather than treated as a proof by itself:
+https://arxiv.org/abs/1512.01853
+
+
 A ternary quartic is a homogeneous polynomial of degree four in three variables:
 (f(x,y,z)=\sum_{a+b+c=4} c_{abc}x^ay^bz^c).
 A real Waring decomposition with (R) terms is
