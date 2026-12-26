@@ -379,6 +379,32 @@ def _line_search(
     return p, current_error, False
 
 
+def initialize_real_parameters(
+    T: torch.Tensor,
+    rank: int,
+    seed: int = 42,
+    *,
+    generator: Optional[torch.Generator] = None,
+) -> torch.Tensor:
+    """Create a reproducible real-CP initial vector without changing global RNG state."""
+    if not torch.is_tensor(T) or T.ndim != 3:
+        raise ValueError("T must be a rank-3 tensor.")
+    if int(rank) < 1:
+        raise ValueError("rank must be positive.")
+    if generator is None:
+        generator = torch.Generator(device=T.device)
+        generator.manual_seed(int(seed))
+    du, dv, dw = T.shape
+    p = torch.randn(
+        int(rank) * (du + dv + dw + 1),
+        dtype=torch.float64,
+        device=T.device,
+        generator=generator,
+    ) * 0.7
+    p[-int(rank):] = 0.0
+    return p
+
+
 def solve_real_tensor(
     T: torch.Tensor,
     rank: int,
@@ -391,6 +417,7 @@ def solve_real_tensor(
     lm_method: str = "svd",
     strict_navigator: bool = False,
     return_diagnostics: bool = False,
+    initial_parameters: Optional[torch.Tensor] = None,
 ):
     """
     Numerical CP decomposition of a real order-3 tensor.
@@ -413,7 +440,8 @@ def solve_real_tensor(
     du, dv, dw = T.shape
     rank = int(rank)
     n_vars = rank * (du + dv + dw + 1)
-    torch.manual_seed(int(seed))
+    generator = torch.Generator(device=device)
+    generator.manual_seed(int(seed))
 
     navigator, navigator_kind = load_navigator(nav_path, device, strict=strict_navigator)
     diagnostics = {
@@ -426,17 +454,29 @@ def solve_real_tensor(
         "best_error": float("inf"),
         "coefficient_bound": bound,
         "coefficient_saturation_fraction": 0.0,
+        "residual_evaluations": 0,
+        "jacobian_evaluations": 0,
     }
 
     effective_bound = float(bound) if bound is not None else None
+    residual_evaluations = 0
+    jacobian_evaluations = 0
 
     def res_fn(q):
+        nonlocal residual_evaluations
+        residual_evaluations += 1
         U, V, W, weights = unpack_real(q, rank, du, dv, dw, effective_bound)
         return (torch.einsum("r,ri,rj,rk->ijk", weights, U, V, W) - T).reshape(-1)
 
     jac_fn = jacrev(res_fn)
-    p = torch.randn(n_vars, dtype=T.dtype, device=device) * 0.7
-    p[-rank:] = 0.0
+    if initial_parameters is None:
+        p = initialize_real_parameters(T, rank, seed, generator=generator)
+    else:
+        if not torch.is_tensor(initial_parameters) or initial_parameters.numel() != n_vars:
+            raise ValueError(f"initial_parameters must contain exactly {n_vars} values.")
+        p = initial_parameters.to(dtype=T.dtype, device=device).reshape(-1).detach().clone()
+        if not torch.isfinite(p).all():
+            raise ValueError("initial_parameters must contain only finite values.")
     ghosts = []
     best_error = float("inf")
     best_p = p.detach().clone()
@@ -465,6 +505,7 @@ def solve_real_tensor(
         alpha = max(0.05, min(2.0, 0.5 * (1.0 + 0.5 * a_shift)))
 
         J = jac_fn(p)
+        jacobian_evaluations += 1
         direction = deflated_gauss_newton_step(
             p, residual, J, damping, ghosts, alpha=alpha, learning_rate=0.85, method=lm_method
         )
@@ -483,8 +524,7 @@ def solve_real_tensor(
             current_error = float(torch.linalg.vector_norm(res_fn(p)).item())
             if current_error > 1e-3 or stall_count >= max(5, restart_every // 2):
                 ghosts.append(p.detach().clone())
-                p = torch.randn(n_vars, dtype=T.dtype, device=device) * 0.7
-                p[-rank:] = 0.0
+                p = initialize_real_parameters(T, rank, generator=generator)
                 diagnostics["restarts"] += 1
                 stall_count = 0
 
@@ -497,6 +537,7 @@ def solve_real_tensor(
         if error < 1e-15:
             break
         J = jac_fn(p)
+        jacobian_evaluations += 1
         direction = damped_least_squares(J, residual, polish_damping, method=lm_method)
         candidate, candidate_error, accepted = _line_search(p, direction, res_fn, error, max_backtracks=10)
         if not accepted:
@@ -519,6 +560,8 @@ def solve_real_tensor(
             (torch.abs(raw_weights) > 3.0).to(torch.float64).mean().item()
         )
     diagnostics["best_error"] = final_error
+    diagnostics["residual_evaluations"] = residual_evaluations
+    diagnostics["jacobian_evaluations"] = jacobian_evaluations
     diagnostics["residual_rms"] = float(torch.sqrt(torch.mean(final_residual.square())).item())
     diagnostics["finite"] = bool(torch.isfinite(final_residual).all().item())
 
@@ -706,7 +749,7 @@ class NeuroGeometricEngine:
 
     def solve_real_tensor(
         self, T, rank, bound=40.0, seed=42, steps=150, restart_every=50, tol=1e-12,
-        *, return_diagnostics=False,
+        *, return_diagnostics=False, initial_parameters=None,
     ):
         result = solve_real_tensor(
             T.to(self.device),
@@ -719,6 +762,7 @@ class NeuroGeometricEngine:
             lm_method=self.lm_method,
             strict_navigator=self.strict_navigator,
             return_diagnostics=return_diagnostics,
+            initial_parameters=initial_parameters,
         )
         if return_diagnostics:
             error, solution, diagnostics = result
@@ -752,6 +796,7 @@ __all__ = [
     "damped_least_squares",
     "deflated_gauss_newton_step",
     "load_navigator",
+    "initialize_real_parameters",
     "solve_complex_tensor",
     "solve_real_tensor",
     "unpack_real",
