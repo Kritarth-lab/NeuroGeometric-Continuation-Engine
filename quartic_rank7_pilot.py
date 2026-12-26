@@ -80,11 +80,13 @@ def main() -> None:
         "linear_forms": forms.tolist(),
         "weights": weights.tolist(),
         "claim_status": (
-            "rank-7 numerical reconstruction found; compare with literature lower-bound "
-            "argument independently"
+            "A floating-point 7-term reconstruction candidate was found and independently "
+            "reconstructed within tolerance. This is not an exact upper-bound certificate. "
+            "The BBO hyperbolic signature (4,2) theorem supplies a separate lower bound >= 7."
             if independent["passed"]
-            else "no numerical 7-term reconstruction found in this run; this does not contradict the literature lower bound"
+            else "No numerical 7-term reconstruction was found in this run; the literature lower bound remains valid."
         ),
+        "minimality_proved": False,
     }
     torch.save(
         {
