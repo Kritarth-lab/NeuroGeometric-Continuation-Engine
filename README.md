@@ -80,7 +80,7 @@ such quartics do not exist.
 
 ## Research validation protocol
 
-See [`RESEARCH_VALIDATION_PROTOCOL.md`](RESEARCH_VALIDATION_PROTOCOL.md) for the evidence levels, real versus complex rank conventions, symmetric Waring parameterization, fair benchmark rules and Rank-22 candidate logging standard.
+See [`RESEARCH_VALIDATION_PROTOCOL.md`](RESEARCH_VALIDATION_PROTOCOL.md) for evidence levels and claim rules; [`NGMD_V4_BENCHMARK_REPORT.md`](NGMD_V4_BENCHMARK_REPORT.md) for measured results; and [`RANK8_RESEARCH_STRATEGY.md`](RANK8_RESEARCH_STRATEGY.md) for the next mathematical search plan.
 
 ## Verification language
 
