@@ -6,6 +6,9 @@ from quartic_real_geometry_audit import BBO_EXAMPLE_4_6
 from signed_catalecticant_completion import (
     anti_polar_quartic,
     line_product_restriction,
+    line_restriction_determinant_polynomial,
+    evaluate_homogeneous_polynomial,
+    verify_sos_gram_matrix,
     rank_eight_lower_bound_criterion,
     signed_catalecticant_completion,
     two_negative_terms_line_test,
@@ -63,6 +66,39 @@ class SignedCatalecticantCompletionTests(unittest.TestCase):
         self.assertTrue(report["applicable"])
         self.assertTrue(report["necessary_condition_for_this_pair"])
         self.assertIn("necessary", report["interpretation"])
+
+
+
+    def test_bbo_anti_polar_has_an_exact_rational_sos_gram_certificate(self):
+        anti = anti_polar_quartic(BBO_EXAMPLE_4_6)
+        basis = [
+            (2, 0, 0), (0, 2, 0), (0, 0, 2),
+            (1, 1, 0), (1, 0, 1), (0, 1, 1),
+        ]
+        q1 = [Fraction(1), Fraction(1), Fraction(-247, 380), Fraction(0), Fraction(0), Fraction(0)]
+        gram = [[Fraction(570, 13) * q1[i] * q1[j] for j in range(6)] for i in range(6)]
+        gram[2][2] += Fraction(3, 13) * Fraction(8151, 760)
+        gram[3][3] += Fraction(99, 13)
+        report = verify_sos_gram_matrix(anti, gram, basis)
+        self.assertTrue(report["is_exact_sos_certificate"])
+        self.assertEqual(report["gram_inertia"]["rank"], 3)
+
+    def test_line_restriction_determinant_polynomial_matches_matrix_determinant(self):
+        polynomial = line_restriction_determinant_polynomial(BBO_EXAMPLE_4_6)
+        line = [Fraction(2), Fraction(-1, 3), Fraction(3, 2)]
+        value = evaluate_homogeneous_polynomial(polynomial, line)
+        matrix = line_product_restriction(BBO_EXAMPLE_4_6, line)["restriction_matrix"]
+        a, b, c = [[Fraction(entry) for entry in row] for row in matrix]
+        direct = (
+            a[0] * (b[1] * c[2] - b[2] * c[1])
+            - a[1] * (b[0] * c[2] - b[2] * c[0])
+            + a[2] * (b[0] * c[1] - b[1] * c[0])
+        )
+        self.assertEqual(value, direct)
+        self.assertEqual(
+            evaluate_homogeneous_polynomial(polynomial, [0, 0, 1]),
+            Fraction(1, 9),
+        )
 
     def test_rank_eight_criterion_is_explicitly_sufficient_not_an_existence_claim(self):
         text = rank_eight_lower_bound_criterion()

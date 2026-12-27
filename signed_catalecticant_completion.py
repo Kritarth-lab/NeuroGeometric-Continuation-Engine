@@ -242,6 +242,168 @@ def line_product_restriction(
     }
 
 
+def _poly_add(a: Mapping[Exponent, Fraction], b: Mapping[Exponent, Fraction]) -> Dict[Exponent, Fraction]:
+    out = dict(a)
+    for exponent, value in b.items():
+        out[exponent] = out.get(exponent, Fraction(0)) + value
+    return {exponent: value for exponent, value in out.items() if value}
+
+
+def _poly_mul(a: Mapping[Exponent, Fraction], b: Mapping[Exponent, Fraction]) -> Dict[Exponent, Fraction]:
+    out: Dict[Exponent, Fraction] = {}
+    for ea, ca in a.items():
+        for eb, cb in b.items():
+            exponent = tuple(ea[i] + eb[i] for i in range(3))
+            out[exponent] = out.get(exponent, Fraction(0)) + ca * cb
+    return {exponent: value for exponent, value in out.items() if value}
+
+
+def line_restriction_determinant_polynomial(
+    coefficients: Mapping[Exponent, object],
+) -> Dict[Exponent, Fraction]:
+    """Compute D(r,s,t)=det(M(f)|_{L*R_1}) exactly, where L=rx+sy+tz.
+
+    For a nonsingular M of inertia (5,1), every three-dimensional restriction
+    has at most one negative eigenvalue. Consequently D(L)>0 iff the restriction
+    is positive definite. Thus D(L)<=0 for all real (r,s,t) rules out every
+    two-negative-term rank-seven completion.
+    """
+    m = _normalized_middle_catalecticant(coefficients)
+    # Each entry of R is a homogeneous linear polynomial in (r,s,t).
+    zero: Dict[Exponent, Fraction] = {}
+    R = [
+        [{(1, 0, 0): Fraction(1)}, zero, zero],
+        [zero, {(0, 1, 0): Fraction(1)}, zero],
+        [zero, zero, {(0, 0, 1): Fraction(1)}],
+        [{(0, 1, 0): Fraction(1)}, {(1, 0, 0): Fraction(1)}, zero],
+        [{(0, 0, 1): Fraction(1)}, zero, {(1, 0, 0): Fraction(1)}],
+        [zero, {(0, 0, 1): Fraction(1)}, {(0, 1, 0): Fraction(1)}],
+    ]
+    qmat: list[list[Dict[Exponent, Fraction]]] = []
+    for a in range(3):
+        row = []
+        for b in range(3):
+            entry: Dict[Exponent, Fraction] = {}
+            for i in range(6):
+                for j in range(6):
+                    scalar = m[i][j]
+                    if scalar:
+                        product = _poly_mul(R[i][a], R[j][b])
+                        entry = _poly_add(
+                            entry,
+                            {exponent: scalar * value for exponent, value in product.items()},
+                        )
+            row.append(entry)
+        qmat.append(row)
+
+    term1 = _poly_mul(_poly_mul(qmat[0][0], qmat[1][1]), qmat[2][2])
+    term2 = _poly_mul(_poly_mul(qmat[0][1], qmat[0][2]), qmat[1][2])
+    term3 = _poly_mul(_poly_mul(qmat[0][0], qmat[1][2]), qmat[1][2])
+    term4 = _poly_mul(_poly_mul(qmat[1][1], qmat[0][2]), qmat[0][2])
+    term5 = _poly_mul(_poly_mul(qmat[2][2], qmat[0][1]), qmat[0][1])
+    determinant = _poly_add(term1, {e: 2 * c for e, c in term2.items()})
+    for term in (term3, term4, term5):
+        determinant = _poly_add(determinant, {e: -c for e, c in term.items()})
+    return {exponent: value for exponent, value in determinant.items() if value}
+
+
+def evaluate_homogeneous_polynomial(
+    polynomial: Mapping[Exponent, object],
+    point: Sequence[object],
+) -> Fraction:
+    """Evaluate a homogeneous polynomial in three variables exactly."""
+    if len(point) != 3:
+        raise ValueError("A ternary projective point has three coordinates.")
+    x, y, z = (_q(value) for value in point)
+    return sum(
+        _q(value) * x ** exponent[0] * y ** exponent[1] * z ** exponent[2]
+        for exponent, value in polynomial.items()
+    )
+
+
+def verify_sos_gram_matrix(
+    polynomial: Mapping[Exponent, object],
+    gram_matrix: Sequence[Sequence[object]],
+    monomial_basis: Sequence[Exponent],
+) -> Dict[str, object]:
+    """Verify exactly that polynomial = z^T G z with G positive semidefinite.
+
+    The monomial_basis lists the exponent triple for each entry of z. Exact
+    rational inertia checks G>=0, and Fraction expansion checks every term.
+    This is a certificate checker, not an SOS Gram-matrix search routine.
+    """
+    n = len(monomial_basis)
+    if n == 0 or len(gram_matrix) != n or any(len(row) != n for row in gram_matrix):
+        raise ValueError("The Gram matrix must be square with one row per basis monomial.")
+    basis = [tuple(int(value) for value in exponent) for exponent in monomial_basis]
+    if any(len(exponent) != 3 or min(exponent) < 0 for exponent in basis):
+        raise ValueError("Each monomial exponent must be a nonnegative triple.")
+    G = [[_q(value) for value in row] for row in gram_matrix]
+    for i in range(n):
+        for j in range(n):
+            if G[i][j] != G[j][i]:
+                raise ValueError("The Gram matrix must be exactly symmetric.")
+    rebuilt: Dict[Exponent, Fraction] = {}
+    for i in range(n):
+        for j in range(n):
+            exponent = tuple(basis[i][k] + basis[j][k] for k in range(3))
+            rebuilt[exponent] = rebuilt.get(exponent, Fraction(0)) + G[i][j]
+    target = {tuple(e): _q(value) for e, value in polynomial.items() if _q(value)}
+    residual = _poly_add(rebuilt, {e: -c for e, c in target.items()})
+    inertia = exact_symmetric_inertia(G)
+    return {
+        "exact_polynomial_match": not residual,
+        "residual": {str(e): str(c) for e, c in residual.items()},
+        "gram_inertia": inertia,
+        "gram_is_positive_semidefinite": inertia["negative"] == 0,
+        "is_exact_sos_certificate": (not residual) and inertia["negative"] == 0,
+        "arithmetic": "exact rational",
+    }
+
+
+def rank_eight_lower_bound_sos_certificate(
+    coefficients: Mapping[Exponent, object],
+    anti_polar_gram: Sequence[Sequence[object]],
+    anti_polar_basis: Sequence[Exponent],
+    negative_line_determinant_gram: Sequence[Sequence[object]],
+    cubic_basis: Sequence[Exponent],
+) -> Dict[str, object]:
+    """Check a complete SOS sufficient certificate for real rank >= 8.
+
+    Requires exact inertia (5,1), an SOS Gram certificate for the anti-polar
+    quartic q_f>=0, and an SOS Gram certificate for -D(L)>=0, where
+    D(L)=det(M(f)|_{L*R_1}). Since M has only one negative direction,
+    D(L)>0 is equivalent to positive definiteness of that restriction. If
+    -D is globally nonnegative, no two-negative-term PSD completion exists.
+    """
+    _, _, inertia = middle_catalecticant_inverse(coefficients)
+    signature = (int(inertia["positive"]), int(inertia["negative"]), int(inertia["zero"]))
+    anti = anti_polar_quartic(coefficients)
+    determinant = line_restriction_determinant_polynomial(coefficients)
+    negative_determinant = {e: -value for e, value in determinant.items()}
+    anti_certificate = verify_sos_gram_matrix(anti, anti_polar_gram, anti_polar_basis)
+    determinant_certificate = verify_sos_gram_matrix(
+        negative_determinant, negative_line_determinant_gram, cubic_basis
+    )
+    complete = (
+        signature == (5, 1, 0)
+        and anti_certificate["is_exact_sos_certificate"]
+        and determinant_certificate["is_exact_sos_certificate"]
+    )
+    return {
+        "signature": signature,
+        "anti_polar_sos": anti_certificate,
+        "negative_line_determinant_sos": determinant_certificate,
+        "rank_at_least_8_certified": complete,
+        "criterion": rank_eight_lower_bound_criterion(),
+        "important_limit": (
+            "A successful report proves rank >= 8. An unsuccessful SOS search or "
+            "missing Gram matrix proves nothing; SOS is sufficient, not necessary, "
+            "for a nonnegative ternary sextic."
+        ),
+    }
+
+
 def line_through_two_forms(
     first: Sequence[object],
     second: Sequence[object],

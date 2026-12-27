@@ -127,3 +127,6 @@ The research branch now includes an exact-rational audit of BBO Example 4.6, inc
 ### Signed catalecticant completion and rank-eight filter
 
 \`signed_catalecticant_completion.py\` provides exact rational anti-polar calculations, signed PSD completions, and restrictions to \(L\cdot R_1\). For inertia \((5,1)\), a rank-seven decomposition must pass a one-negative anti-polar test or a two-negative line-restriction test. The resulting global nonnegativity/all-lines criterion is sufficient for a rank-eight lower bound, but no quartic satisfying it has been found. See [the updated research strategy](RANK8_RESEARCH_STRATEGY.md).
+
+
+The module also computes the sextic \(D_f(L)=\det(M(f)|_{L\cdot R_1})\), where \(L\) is a real projective line. For catalecticant inertia \((5,1)\), \(D_f(L)>0\) exactly when the restriction is positive definite. An exact SOS checker can verify proposed Gram certificates for the anti-polar quartic \(q_f\) and the sextic \(-D_f\). These provide a sufficient, globally checkable route to rank at least eight; no target satisfying the full conditions has yet been found.

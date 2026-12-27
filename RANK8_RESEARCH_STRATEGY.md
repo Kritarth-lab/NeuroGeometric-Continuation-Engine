@@ -225,3 +225,22 @@ s={}&\frac{11}{6}(x^4+y^4+z^4)\\
 \end{aligned}
 \]
 It is \(-\frac56 f_{-6/5}\) in the BBO symmetric-even family \(f_a=a(x^4+y^4+z^4)+6(x^2y^2+x^2z^2+y^2z^2)\). BBO Theorem 5.3 proves that family member has real Waring rank seven. The exact witness has zero rational residual. We retain it as a rank-seven stress test and remove it from the rank-eight candidate list.
+
+
+## Determinant form of the all-lines obstruction and exact SOS checking
+
+For a line \(L=rx+sy+tz\), let \(R(L)\) be the \(6\times3\) coefficient matrix whose columns represent \(xL,yL,zL\) in the quadratic basis \((x^2,y^2,z^2,xy,xz,yz)\). Define the homogeneous ternary sextic
+\[
+D_f(r,s,t)=\det(R(L)^T M(f)R(L)).
+\]
+When \(M(f)\) has inertia \((5,1)\), every restriction to a subspace has at most one negative eigenvalue. Hence \(D_f(L)>0\) if and only if the restriction to \(L\cdot R_1\) is positive definite. The all-lines obstruction is therefore the global inequality
+\[
+D_f(r,s,t)\leq0\quad\text{for all real }(r,s,t).
+\]
+
+The signed-catalecticant module now computes \(D_f\) exactly and provides an exact rational SOS-Gram verifier. A proposed full lower-bound certificate consists of:
+- \(M(f)\) has exact inertia \((5,1)\);
+- an SOS identity proving \(q_f\geq0\);
+- an SOS identity proving \(-D_f\geq0\).
+
+For the degree-four anti-polar, Hilbert's theorem says nonnegative ternary quartics are SOS, so an SOS certificate is available in principle. For the ternary sextic \(-D_f\), SOS is sufficient but not necessary; if it is not SOS, a stronger real-algebraic positivity certificate is required. The Gram routine verifies supplied certificates; it does not solve the semidefinite search problem. A finite grid of real or rational lines is not a proof of the global inequality.

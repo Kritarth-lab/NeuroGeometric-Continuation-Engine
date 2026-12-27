@@ -153,3 +153,14 @@ Putting \(u=a^2,v=b^2,w=c^2\), the bracket equals
 190(u+v)^2-247w(u+v)+91w^2+33uv.
 \]
 The binary quadratic in \(u+v,w\) has discriminant \(-8151\) and is positive definite, so this anti-polar is strictly positive away from the origin. The line \(z=0\) through the two negative summands \(x,y\) has restriction \(\operatorname{diag}(1/3,1/3,1)\), positive definite. This explains why the rank-eight criterion correctly does not reject the known rank-seven control.
+
+
+## Rank-eight lower-bound test reduced to a homogeneous sextic
+
+For \(L=rx+sy+tz\), let \(R(L)\) have columns \(xL,yL,zL\) in the quadratic monomial basis, and define
+\[
+D_f(r,s,t)=\det(R(L)^T M(f)R(L)).
+\]
+For inertia \((5,1)\), the restriction has at most one negative eigenvalue, so positive determinant is equivalent to positive definiteness. The two-negative-term obstruction is thus the global statement \(D_f\leq0\) on \(\mathbb{RP}^2\).
+
+The signed-catalecticant module now computes this sextic exactly and verifies exact SOS Gram certificates for \(q_f\) and \(-D_f\). For any target with inertia \((5,1)\), if both certificates are accepted, then rank is at least eight by the signed-decomposition argument. SOS is sufficient but not necessary for the sextic; absence of an SOS witness does not refute nonnegativity.
