@@ -1,21 +1,6 @@
-"""Dimension-safe completion geometry for real ER-22 tensor searches.
-
-For fixed U,V, the exact third-factor completion equations are
-
-    Z Q = 0,    P Q = I_out,    where Q = W.T.
-
-A completion exists iff P restricted to the entire ker(Z) is onto.
-This module uses the complete right nullspace (not an arbitrary fixed-size
-slice) and also provides a smooth, scale-normalized training surrogate.
-
-Numerical rank decisions are diagnostics, not exact proofs. Exact candidate
-verification remains the job of rank22_exact_benchmark.verify_exact and
-verify_ZP_completion.
-"""
+"""Dimension-safe completion geometry for real ER-22 tensor searches."""
 from __future__ import annotations
-
 from typing import Any, Dict, Optional
-
 import torch
 
 
@@ -49,157 +34,140 @@ def _validate_pair(Z: Any, P: Any):
     return z, p
 
 
-def _rank_tolerance(singular_values: torch.Tensor, shape, rtol, atol):
-    largest = float(singular_values[0].detach().cpu()) if singular_values.numel() else 0.0
+def _balance_columns(z: torch.Tensor, p: torch.Tensor):
+    """Remove redundant shared per-term column scalings from (Z,P)."""
+    norms = torch.linalg.vector_norm(torch.cat((z, p), dim=0), dim=0)
+    safe = torch.where(norms > torch.finfo(z.dtype).tiny, norms, torch.ones_like(norms))
+    return z / safe, p / safe, safe
+
+
+def _rank_tolerance(s, shape, rtol, atol):
+    largest = float(s[0].detach().cpu()) if s.numel() else 0.0
     if rtol is None:
-        rtol = max(shape) * torch.finfo(singular_values.dtype).eps
+        rtol = max(shape) * torch.finfo(s.dtype).eps
     if rtol < 0 or atol < 0:
         raise ValueError("rtol and atol must be nonnegative")
     return max(float(atol), float(rtol) * largest)
 
 
 def full_nullspace_geometry(
-    Z: Any,
-    P: Any,
-    *,
-    rtol: Optional[float] = None,
-    atol: float = 0.0,
-    completion_rtol: Optional[float] = None,
-    completion_atol: float = 0.0,
+    Z: Any, P: Any, *, rtol: Optional[float] = None, atol: float = 0.0,
+    completion_rtol: Optional[float] = None, completion_atol: float = 0.0,
 ) -> Dict[str, Any]:
-    """Analyze completion using every numerically detected null direction.
+    """Analyze the entire numerical ker(Z), not an arbitrary fixed-size slice.
 
-    Returns an orthonormal basis N for ker(Z), A=P@N, the basis-independent
-    Gram matrix A@A.T, and (when surjective) the minimum-norm completion
-    Q=N A^+.
-
-    Shapes: Z=(m,r), P=(out,r), N=(r,nullity), Q=(r,out).
+    In balanced coordinates let N span ker(Z_b), A=P_b N. Completion exists
+    iff rank(A)=number of output rows. A minimum-norm completion in balanced
+    coordinates is mapped back to original coordinates before it is returned.
     """
     z, p = _validate_pair(Z, P)
-    # full_matrices=True guarantees all right-singular directions are returned.
-    _, s, vh = torch.linalg.svd(z, full_matrices=True)
-    z_tol = _rank_tolerance(s, z.shape, rtol, atol)
-    z_rank = int((s > z_tol).sum().item())
-    n_basis = vh[z_rank:, :].transpose(0, 1).contiguous()
-    nullity = n_basis.shape[1]
-    a = p @ n_basis
-    gram = a @ a.transpose(0, 1)
-    gram = (gram + gram.transpose(0, 1)) * 0.5
-    eigvals = torch.linalg.eigvalsh(gram)
-    a_s = torch.linalg.svdvals(a)
-
+    zb, pb, norms = _balance_columns(z, p)
+    _, s, vh = torch.linalg.svd(zb, full_matrices=True)
+    ztol = _rank_tolerance(s, zb.shape, rtol, atol)
+    zrank = int((s > ztol).sum().item())
+    n = vh[zrank:, :].transpose(0, 1).contiguous()
+    nullity = n.shape[1]
+    a = pb @ n
+    gram = (a @ a.T + (a @ a.T).T) * 0.5
+    eig = torch.linalg.eigvalsh(gram)
+    ass = torch.linalg.svdvals(a)
     if completion_rtol is None:
         completion_rtol = max(a.shape) * torch.finfo(a.dtype).eps
-    a_largest = float(a_s[0].detach().cpu()) if a_s.numel() else 0.0
-    a_tol = max(float(completion_atol), float(completion_rtol) * a_largest)
-    output_rank = int((a_s > a_tol).sum().item())
-    surjective = nullity >= p.shape[0] and output_rank == p.shape[0]
-
-    report: Dict[str, Any] = {
-        "estimated_rank_Z": z_rank,
+    amax = float(ass[0].detach().cpu()) if ass.numel() else 0.0
+    atol_a = max(float(completion_atol), float(completion_rtol) * amax)
+    arank = int((ass > atol_a).sum().item())
+    surjective = nullity >= p.shape[0] and arank == p.shape[0]
+    result: Dict[str, Any] = {
+        "estimated_rank_Z": zrank,
         "estimated_nullity_Z": nullity,
         "required_nullity": p.shape[0],
         "Z_singular_values": s.detach(),
-        "Z_rank_tolerance": z_tol,
-        "restricted_map_singular_values": a_s.detach(),
-        "restricted_map_rank": output_rank,
-        "restricted_map_tolerance": a_tol,
-        "restricted_map_sigma_min": (a_s[-1].detach() if a_s.numel() else torch.tensor(0.0, device=z.device, dtype=z.dtype)),
-        "restricted_map_sigma_max": (a_s[0].detach() if a_s.numel() else torch.tensor(0.0, device=z.device, dtype=z.dtype)),
-        "gram_eigenvalues": eigvals.detach(),
+        "joint_column_norms": norms.detach(),
+        "Z_rank_tolerance": ztol,
+        "restricted_map_singular_values": ass.detach(),
+        "restricted_map_rank": arank,
+        "restricted_map_tolerance": atol_a,
+        "restricted_map_sigma_min": ass[-1].detach() if ass.numel() else torch.tensor(0., device=z.device, dtype=z.dtype),
+        "restricted_map_sigma_max": ass[0].detach() if ass.numel() else torch.tensor(0., device=z.device, dtype=z.dtype),
+        "gram_eigenvalues": eig.detach(),
         "surjective": surjective,
-        "nullspace_basis": n_basis.detach(),
-        "nullspace_projector": (n_basis @ n_basis.transpose(0, 1)).detach(),
+        "nullspace_basis_balanced_coordinates": n.detach(),
+        "nullspace_projector_balanced_coordinates": (n @ n.T).detach(),
         "completion_Q": None,
+        "completion_Q_balanced_coordinates": None,
         "completion_W": None,
         "ZQ_residual": None,
         "PQ_minus_I_residual": None,
     }
-
     if surjective:
-        identity = torch.eye(p.shape[0], dtype=p.dtype, device=p.device)
-        # An SVD-based pseudoinverse avoids squaring the condition number.
-        a_pinv = torch.linalg.pinv(a, rtol=completion_rtol, atol=completion_atol)
-        q = n_basis @ a_pinv
-        zq = z @ q
-        pq_minus_i = p @ q - identity
-        report.update({
+        eye = torch.eye(p.shape[0], dtype=p.dtype, device=p.device)
+        # Minimum Euclidean norm right inverse in balanced coordinates.
+        apinv = torch.linalg.pinv(a, rtol=completion_rtol, atol=completion_atol)
+        qb = n @ apinv
+        # Zb=ZD and Pb=PD, so Q_original = D Q_balanced.
+        q = norms.reciprocal()[:, None] * qb
+        result.update({
             "completion_Q": q.detach(),
-            "completion_W": q.transpose(0, 1).detach(),
-            "ZQ_residual": torch.linalg.matrix_norm(zq).detach(),
-            "PQ_minus_I_residual": torch.linalg.matrix_norm(pq_minus_i).detach(),
+            "completion_Q_balanced_coordinates": qb.detach(),
+            "completion_W": q.T.detach(),
+            "ZQ_residual": torch.linalg.matrix_norm(z @ q).detach(),
+            "PQ_minus_I_residual": torch.linalg.matrix_norm(p @ q - eye).detach(),
         })
-    return report
+    return result
 
 
 def complete_third_factor(
-    Z: Any,
-    P: Any,
-    *,
-    rtol: Optional[float] = None,
-    atol: float = 0.0,
-    completion_rtol: Optional[float] = None,
-    completion_atol: float = 0.0,
+    Z: Any, P: Any, *, rtol: Optional[float] = None, atol: float = 0.0,
+    completion_rtol: Optional[float] = None, completion_atol: float = 0.0,
 ) -> Dict[str, Any]:
-    """Return Q=W.T and W when the full-nullspace test succeeds."""
+    """Return a numerical Q=W.T completion when full-kernel surjectivity holds."""
     return full_nullspace_geometry(
         Z, P, rtol=rtol, atol=atol,
-        completion_rtol=completion_rtol,
-        completion_atol=completion_atol,
+        completion_rtol=completion_rtol, completion_atol=completion_atol,
     )
 
 
 def smooth_completion_objective(
-    Z: Any,
-    P: Any,
-    *,
-    target_rank: int = 13,
-    relative_ridge: float = 1e-6,
+    Z: Any, P: Any, *, target_rank: int = 13, relative_ridge: float = 1e-6,
 ) -> Dict[str, torch.Tensor]:
-    """Differentiable, dimension-safe surrogate for optimizing U,V.
+    """Differentiable tail-rank and full-kernel surjectivity surrogate.
 
-    The smooth projector K_eps = eps * (Z.T @ Z + eps I)^(-1) converges
-    to the orthogonal projector onto ker(Z) as eps -> 0. It has no fixed-nine-
-    vector assumption. A separate normalized singular-value tail penalty
-    drives rank(Z) <= target_rank.
-
-    This is a training surrogate, not an exact rank or surjectivity certificate.
-    The relative ridge makes K_eps invariant under common nonzero scaling of Z.
+    K_eps=eps*(Z_b.T Z_b+eps I)^(-1) approaches the kernel projector as
+    eps->0. Inputs are joint-column-balanced, making metrics invariant under
+    independent nonzero shared column scalings of (Z,P). This is a surrogate,
+    not an exact rank or surjectivity certificate.
     """
     z, p = _validate_pair(Z, P)
+    z, p, norms = _balance_columns(z, p)
     if target_rank < 0 or target_rank >= z.shape[1]:
         raise ValueError("target_rank must be in [0, number_of_columns-1]")
     if relative_ridge <= 0:
         raise ValueError("relative_ridge must be positive")
-
-    singular_values = torch.linalg.svdvals(z)
+    s = torch.linalg.svdvals(z)
     tiny = torch.finfo(z.dtype).tiny
-    scale = singular_values[0].square() if singular_values.numel() else torch.ones((), dtype=z.dtype, device=z.device)
+    scale = s[0].square() if s.numel() else torch.ones((), dtype=z.dtype, device=z.device)
     scale = torch.where(scale > tiny, scale, torch.ones_like(scale))
     ridge = relative_ridge * scale
-    identity_r = torch.eye(z.shape[1], dtype=z.dtype, device=z.device)
-    gram_z = z.transpose(0, 1) @ z
-    soft_projector = ridge * torch.linalg.solve(gram_z + ridge * identity_r, identity_r)
-    soft_projector = (soft_projector + soft_projector.transpose(0, 1)) * 0.5
-
-    output_gram = p @ soft_projector @ p.transpose(0, 1)
-    output_gram = (output_gram + output_gram.transpose(0, 1)) * 0.5
-    output_eigs = torch.linalg.eigvalsh(output_gram)
-    avg_eig = torch.trace(output_gram) / p.shape[0]
-    surjectivity_ratio = (output_eigs[0] / avg_eig.clamp_min(tiny)).clamp(min=0.0, max=1.0)
-
-    tail = singular_values[target_rank:]
-    tail_energy = tail.square().sum() / singular_values.square().sum().clamp_min(tiny)
-    surjectivity_loss = 1.0 - surjectivity_ratio
-
+    eye = torch.eye(z.shape[1], dtype=z.dtype, device=z.device)
+    kz = z.T @ z
+    k = ridge * torch.linalg.solve(kz + ridge * eye, eye)
+    k = (k + k.T) * 0.5
+    g = p @ k @ p.T
+    g = (g + g.T) * 0.5
+    eig = torch.linalg.eigvalsh(g)
+    avg = torch.trace(g) / p.shape[0]
+    ratio = (eig[0] / avg.clamp_min(tiny)).clamp(0.0, 1.0)
+    tail = s[target_rank:]
+    tail_energy = tail.square().sum() / s.square().sum().clamp_min(tiny)
     return {
         "rank_tail_energy": tail_energy,
-        "surjectivity_ratio": surjectivity_ratio,
-        "surjectivity_loss": surjectivity_loss,
-        "combined_equal_weight_loss": tail_energy + surjectivity_loss,
-        "singular_values": singular_values,
-        "soft_nullspace_projector": soft_projector,
-        "output_gram": output_gram,
-        "output_gram_eigenvalues": output_eigs,
+        "surjectivity_ratio": ratio,
+        "surjectivity_loss": 1.0 - ratio,
+        "combined_equal_weight_loss": tail_energy + 1.0 - ratio,
+        "singular_values": s,
+        "soft_nullspace_projector": k,
+        "output_gram": g,
+        "output_gram_eigenvalues": eig,
         "ridge": ridge,
+        "joint_column_norms": norms,
     }
