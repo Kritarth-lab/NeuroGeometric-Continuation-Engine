@@ -43,6 +43,18 @@ class Rank22ExactBenchmarkTests(unittest.TestCase):
         self.assertFalse(verify_exact(U,V,W)["exact"])
         self.assertFalse(verify_ZP_completion(U,V,W)["exact"])
 
+
+    def test_full_tensor_and_reduced_conditions_agree_on_random_integer_factors(self):
+        rng = random.Random(22027)
+        for _ in range(12):
+            U = [[rng.randint(-2, 2) for _ in range(22)] for _ in range(9)]
+            V = [[rng.randint(-2, 2) for _ in range(22)] for _ in range(9)]
+            W = [[rng.randint(-2, 2) for _ in range(22)] for _ in range(9)]
+            self.assertEqual(
+                verify_exact(U, V, W)["exact"],
+                verify_ZP_completion(U, V, W)["exact"],
+            )
+
     def test_exact_verifier_refuses_floats(self):
         U,V,W = laderman_23_factors()
         U[0][0] = float(U[0][0])
