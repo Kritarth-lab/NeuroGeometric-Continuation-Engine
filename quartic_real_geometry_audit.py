@@ -346,12 +346,36 @@ def bbo_example_4_6_exact_seven_term_witness():
     return target, forms, weights
 
 
+
+def scorza_quartic_exact_rank7_witness():
+    """Return an exact rational seven-term decomposition of the Scorza quartic.
+
+    s = 11/6*(x^4+y^4+z^4)
+        - 5/24*[(x+y+z)^4+(x+y-z)^4
+                +(x-y+z)^4+(-x+y+z)^4].
+
+    The quartic is (-5/6)*f_a from BBO's symmetric-even family at a=-6/5.
+    BBO Theorem 5.3 proves its real Waring rank is exactly seven.
+    """
+    target = coefficient_vector(SCORZA_QUARTIC)
+    forms = [
+        [1, 0, 0], [0, 1, 0], [0, 0, 1],
+        [1, 1, 1], [1, 1, -1], [1, -1, 1], [-1, 1, 1],
+    ]
+    weights = [
+        Fraction(11, 6), Fraction(11, 6), Fraction(11, 6),
+        Fraction(-5, 24), Fraction(-5, 24), Fraction(-5, 24), Fraction(-5, 24),
+    ]
+    return target, forms, weights
+
 def run_audit() -> Dict[str, object]:
     """Run all exact controls and return a JSON-serializable research report."""
     start = time.perf_counter()
 
     bbo_witness = bbo_example_4_6_exact_seven_term_witness()
     bbo_exact_check = verify_exact_rational_ternary_quartic(*bbo_witness)
+    scorza_witness = scorza_quartic_exact_rank7_witness()
+    scorza_exact_check = verify_exact_rational_ternary_quartic(*scorza_witness)
 
     bbo_y_zero = exact_coordinate_line_intersection(
         BBO_EXAMPLE_4_6, zero_variable=1, parameter_variable=0, unit_variable=2
@@ -425,14 +449,24 @@ def run_audit() -> Dict[str, object]:
             "polynomial": "x^4+y^4+z^4-5*(x^2*y^2+x^2*z^2+y^2*z^2)",
             "middle_catalecticant": scorza_inertia,
             "line_z_equals_zero": scorza_z_zero,
-            "interpretation": (
-                "Its exact catalecticant signature is (2,4), not (5,1). The "
-                "full-rank catalecticant gives a lower bound of six, while the "
-                "four-real-point line restriction is compatible with that bound. "
-                "It is a useful hard control for the polar-cubic projection method, "
-                "but these invariants do not certify rank eight."
+            "seven_term_witness": {
+                "linear_forms": scorza_witness[1],
+                "weights": [str(value) for value in scorza_witness[2]],
+                "exact_reconstruction": bool(scorza_exact_check["exact_match"]),
+                "max_abs_residual": str(scorza_exact_check["max_abs_residual"]),
+                "terms": int(scorza_exact_check["rank_terms"]),
+            },
+            "exact_real_waring_rank": 7 if scorza_exact_check["exact_match"] else None,
+            "literature_lower_bound": (
+                "BBO Theorem 5.3: this quartic is (-5/6)*f_a at a=-6/5; "
+                "for -2<a<=0, BBO prove real Waring rank seven."
             ),
-            "rank_eight_lower_bound_from_these_invariants": False,
+            "interpretation": (
+                "This previously proposed difficult target is already a known "
+                "rank-seven quartic. Its exact rational seven-term identity is "
+                "independently checked here. Remove it from the rank-eight target list."
+            ),
+            "rank_eight_candidate": False,
         },
         "bbo_example_4_10": {
             "polynomial": "x^4+y^4+z^4-3*x^2*y^2-3*x^2*z^2+y^2*z^2",

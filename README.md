@@ -122,3 +122,8 @@ Code implementation and boilerplate structuring were assisted by AI tooling; all
 ### Exact ternary-quartic real-geometry audit
 
 The research branch now includes an exact-rational audit of BBO Example 4.6, including a seven-term rational real Waring decomposition, exact catalecticant inertia, and exact Sturm root counts for the coordinate-line restrictions. See [the audit report](RANK8_RESEARCH_AUDIT_2026-12-27.md) and [the executable audit](quartic_real_geometry_audit.py). This certifies a known rank-seven control; it is not a rank-eight discovery.
+
+
+### Signed catalecticant completion and rank-eight filter
+
+\`signed_catalecticant_completion.py\` provides exact rational anti-polar calculations, signed PSD completions, and restrictions to \(L\cdot R_1\). For inertia \((5,1)\), a rank-seven decomposition must pass a one-negative anti-polar test or a two-negative line-restriction test. The resulting global nonnegativity/all-lines criterion is sufficient for a rank-eight lower bound, but no quartic satisfying it has been found. See [the updated research strategy](RANK8_RESEARCH_STRATEGY.md).

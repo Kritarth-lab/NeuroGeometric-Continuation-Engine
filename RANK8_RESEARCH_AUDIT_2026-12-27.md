@@ -112,3 +112,44 @@ python -m unittest discover -s tests -v
 - A. Bernardi, G. Blekherman, G. Ottaviani, [*On Real Typical Ranks*](https://arxiv.org/abs/1512.01853), especially Proposition 4.4, Corollary 4.5, Examples 4.6 and 4.10, and Proposition 4.14.
 - [*Ranks of tensors: geometry and applications*](https://link.springer.com/article/10.1007/s40574-025-00472-9), Question 7, asking whether a real ternary quartic of Waring rank eight exists.
 - A. De Paris, [*Structures of the Length Seven Power Sum Decompositions of Ternary Quartics*](https://doi.org/10.3390/geometry3040020), Geometry 2026, 3(4), 20.
+
+
+## Scorza quartic: exact rank seven, not an open candidate
+
+The polynomial
+\[
+s=x^4+y^4+z^4-5(x^2y^2+x^2z^2+y^2z^2)
+\]
+has exact catalecticant signature \((2,4)\). More importantly, the audit now checks the rational identity
+\[
+\begin{aligned}
+s={}&\frac{11}{6}(x^4+y^4+z^4)\\
+&-\frac5{24}\bigl[(x+y+z)^4+(x+y-z)^4\\
+&\qquad +(x-y+z)^4+(-x+y+z)^4\bigr].
+\end{aligned}
+\]
+The maximum coefficient residual is exactly zero. This gives rank at most seven. The polynomial is \(-\frac56f_{-6/5}\) in the BBO family \(f_a=a(x^4+y^4+z^4)+6(x^2y^2+x^2z^2+y^2z^2)\); BBO Theorem 5.3 proves rank seven for \(-3\leq a\leq0\). Thus this proposed target is a known exact-rank-seven control, not a rank-eight candidate.
+
+## A signed-catalecticant criterion for the rank-eight search
+
+The new \`signed_catalecticant_completion.py\` module implements the exact matrix identity
+\[
+M(f)+\sum_j b_jv(m_j)v(m_j)^T
+=\sum_i a_iv(\ell_i)v(\ell_i)^T\succeq0
+\]
+for signed real decompositions. It computes the anti-polar quartic \(q_f(\ell)=v(\ell)^TM(f)^{-1}v(\ell)\), exact PSD completions, and the restriction of \(M(f)\) to \(L\cdot R_1\).
+
+For a nonsingular catalecticant of inertia \((5,1)\), a length-seven decomposition has at least five positive terms and at most two negative terms. One negative term would force \(q_f(\ell)<0\). Two independent negative terms at points \(P_1,P_2\) force \(M(f)\) to be positive definite on \(L(P_1,P_2)\cdot R_1\). Therefore, a quartic with exact inertia \((5,1)\), globally nonnegative anti-polar, and no real line \(L\) for which this restriction is positive definite has real Waring rank at least eight.
+
+This is a **sufficient certificate strategy**, not a discovered example. The universal nonnegativity and all-lines conditions are difficult global real-algebraic tasks and cannot be replaced by a finite numerical scan.
+
+For BBO Example 4.6, the audit obtains the exact anti-polar
+\[
+q_f(a,b,c)=\frac3{13}\left(190a^4+413a^2b^2-247a^2c^2+
+190b^4-247b^2c^2+91c^4\right).
+\]
+Putting \(u=a^2,v=b^2,w=c^2\), the bracket equals
+\[
+190(u+v)^2-247w(u+v)+91w^2+33uv.
+\]
+The binary quadratic in \(u+v,w\) has discriminant \(-8151\) and is positive definite, so this anti-polar is strictly positive away from the origin. The line \(z=0\) through the two negative summands \(x,y\) has restriction \(\operatorname{diag}(1/3,1/3,1)\), positive definite. This explains why the rank-eight criterion correctly does not reject the known rank-seven control.

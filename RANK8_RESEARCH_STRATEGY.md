@@ -182,3 +182,46 @@ The audit also checks two earlier candidate assumptions:
 - In the printed coordinates of BBO Example 4.6, exact substitution gives two real projective intersections for \(y=0\), whereas \(z=0\) gives four. The printed line label appears to be a typo; \(z=0\) supplies the line required for the published lower-bound argument.
 
 See [RANK8_RESEARCH_AUDIT_2026-12-27.md](RANK8_RESEARCH_AUDIT_2026-12-27.md) for the exact decomposition, exact arithmetic details and revised search direction. The next route is non-hyperbolic signature-\((5,1)\) quartics and real apolarity, rather than further blind sampling of the same hyperbolic determinantal family.
+
+
+## Signed-catalecticant completion route (27 December 2026)
+
+A new exact utility, \`signed_catalecticant_completion.py\`, makes the sign structure of a real decomposition explicit. Write
+\[
+f=\sum_{i=1}^{p} a_i\ell_i^4-\sum_{j=1}^{k} b_jm_j^4,
+\qquad a_i,b_j>0,
+\]
+and let \(v(\ell)=(a^2,b^2,c^2,ab,ac,bc)\). Then
+\[
+M(f)+\sum_{j=1}^{k}b_jv(m_j)v(m_j)^T
+=\sum_{i=1}^{p}a_iv(\ell_i)v(\ell_i)^T\succeq0.
+\]
+By Reznick's theorem, any exact PSD completion \(P\) gives the upper bound
+\(\operatorname{rk}_{\mathbb R}(f)\leq\operatorname{rank}(P)+k\).
+
+For a nonsingular quartic with middle-catalecticant inertia \((5,1)\), define its anti-polar quartic
+\[
+q_f(\ell)=v(\ell)^TM(f)^{-1}v(\ell).
+\]
+A one-negative-term PSD completion requires \(q_f(\ell)<0\). For two independent negative terms at real projective points \(P_1,P_2\), let \(L\) be the line through those points. A length-seven decomposition would force \(M(f)\) to be positive definite on the three-dimensional subspace \(L\cdot R_1\) of quadrics divisible by \(L\).
+
+Consequently, the following is a **sufficient lower-bound certificate route**:
+- exact inertia \((5,1)\);
+- an exact proof that \(q_f\geq0\) on all real linear forms;
+- an exact proof that \(M(f)|_{L\cdot R_1}\) is not positive definite for every real projective line \(L\).
+
+Together these conditions exclude zero, one, or two negative summands, while the inertia forces at least five positive summands. Hence the real rank is at least eight. This is a derived search criterion, **not** evidence that a quartic satisfying it has been found. The global positivity and all-lines conditions must be certified; bounded rational sampling alone is insufficient.
+
+The BBO Example 4.6 control illustrates the method exactly: its anti-polar is nonnegative, and the line \(z=0\) has positive-definite restriction \(\operatorname{diag}(1/3,1/3,1)\), consistent with its rank-seven decomposition using negative terms \(x^4,y^4\).
+
+## Scorza target withdrawn
+
+The quartic \(x^4+y^4+z^4-5(x^2y^2+x^2z^2+y^2z^2)\) is not a rank-eight candidate. The audit now verifies the exact rational identity
+\[
+\begin{aligned}
+s={}&\frac{11}{6}(x^4+y^4+z^4)\\
+&-\frac5{24}\bigl[(x+y+z)^4+(x+y-z)^4\\
+&\qquad +(x-y+z)^4+(-x+y+z)^4\bigr].
+\end{aligned}
+\]
+It is \(-\frac56 f_{-6/5}\) in the BBO symmetric-even family \(f_a=a(x^4+y^4+z^4)+6(x^2y^2+x^2z^2+y^2z^2)\). BBO Theorem 5.3 proves that family member has real Waring rank seven. The exact witness has zero rational residual. We retain it as a rank-seven stress test and remove it from the rank-eight candidate list.

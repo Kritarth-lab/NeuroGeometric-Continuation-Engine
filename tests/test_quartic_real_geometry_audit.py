@@ -6,6 +6,7 @@ from quartic_real_geometry_audit import (
     BBO_EXAMPLE_4_10,
     BBO_EXAMPLE_4_6,
     SCORZA_QUARTIC,
+    scorza_quartic_exact_rank7_witness,
     exact_middle_catalecticant,
     exact_symmetric_inertia,
     run_audit,
@@ -31,6 +32,15 @@ class QuarticRealGeometryAuditTests(unittest.TestCase):
         self.assertEqual(case["lower_bound"]["value"], 7)
         self.assertEqual(case["exact_real_waring_rank"], 7)
         self.assertFalse(report["rank_eight_claim"])
+
+    def test_scorza_quartic_has_exact_seven_term_rational_witness(self):
+        target, forms, weights = scorza_quartic_exact_rank7_witness()
+        from waring_ternary_quartic import verify_exact_rational_ternary_quartic
+
+        report = verify_exact_rational_ternary_quartic(target, forms, weights)
+        self.assertTrue(report["exact_match"])
+        self.assertEqual(report["rank_terms"], 7)
+        self.assertEqual(str(report["max_abs_residual"]), "0")
 
     def test_bbo_example_4_6_line_label_discrepancy_is_exact(self):
         report = run_audit()["bbo_example_4_6"]
