@@ -1,0 +1,54 @@
+name: NGMD foundation tests
+
+on:
+  push:
+    branches: ["ngmd-v4-foundation"]
+
+concurrency:
+  group: ngmd-foundation-\${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Run foundation regression tests
+        run: python -m unittest discover -s tests -v
+      - name: Run matched-start benchmark pilot
+        run: python benchmark_fair.py --seeds 25 --steps 150 --output /tmp/ngmd-benchmark-pilot.json
+      - name: Run hyperbolic quartic rank-7 lower-bound search
+        run: python quartic_rank7_pilot.py --trials 6 --steps 180 --output /tmp/ngmd-quartic-rank7-pilot.json --checkpoint /tmp/ngmd-quartic-rank7-pilot.pt
+      - name: Run short-horizon branch and ghost-deflation stress test
+        run: python benchmark_fair.py --seeds 5 --seed-start 9100 --steps 30 --output /tmp/ngmd-deflation-stress.json
+      - name: Run hyperbolic determinantal signature sweep
+        run: python hyperbolic_quartic_sweep.py --samples 20000 --seed 20261226 --radius 3 --output /tmp/ngmd-hyperbolic-signature-sweep.json
+      - name: Run Gaussian hyperbolic determinantal signature sweep
+        run: python hyperbolic_quartic_sweep.py --samples 20000 --seed 20261227 --distribution normal --normal-scale 1.0 --output /tmp/ngmd-hyperbolic-normal-sweep.json
+      - name: Run exact-rational projective-cycle rank-7 research experiment
+        run: python projective_cycle_rank7_experiment.py --bound 1 --max-frames 64 --output /tmp/ngmd-projective-cycle-rank7-experiment.json
+      - name: Run exact real-geometry quartic audit
+        run: python quartic_real_geometry_audit.py --output /tmp/ngmd-quartic-real-geometry-audit.json
+      - name: Upload reproducible research pilots
+        uses: actions/upload-artifact@v4
+        with:
+          name: ngmd-v4-research-pilots
+          path: |
+            /tmp/ngmd-benchmark-pilot.json
+            /tmp/ngmd-quartic-rank7-pilot.json
+            /tmp/ngmd-quartic-rank7-pilot.pt
+            /tmp/ngmd-deflation-stress.json
+            /tmp/ngmd-hyperbolic-signature-sweep.json
+            /tmp/ngmd-hyperbolic-normal-sweep.json
+            /tmp/ngmd-projective-cycle-rank7-experiment.json
+            /tmp/ngmd-quartic-real-geometry-audit.json
+          if-no-files-found: error
