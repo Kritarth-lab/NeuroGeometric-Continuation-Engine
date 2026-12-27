@@ -72,6 +72,18 @@ def _inverse(matrix: Sequence[Sequence[Fraction]]) -> Matrix:
     return tuple(tuple(work[i][n:]) for i in range(n))
 
 
+def _normalized_middle_catalecticant(
+    coefficients: Mapping[Exponent, object],
+) -> Matrix:
+    """Return M(f) with the rank-one normalization M(L^4)=v(L)v(L)^T.
+
+    exact_middle_catalecticant stores the raw fourth-derivative pairing, which
+    is 4! times the normalized catalecticant in the basis used here.
+    """
+    raw = exact_middle_catalecticant(coefficients)
+    return tuple(tuple(_q(value) / 24 for value in row) for row in raw)
+
+
 def veronese_quadratic_vector(linear_form: Sequence[object]) -> Vector:
     """Return (a^2,b^2,c^2,ab,ac,bc) exactly."""
     if len(linear_form) != 3:
@@ -86,8 +98,7 @@ def middle_catalecticant_inverse(
     coefficients: Mapping[Exponent, object],
 ) -> Tuple[Matrix, Matrix, Dict[str, object]]:
     """Return the exact normalized middle catalecticant M and M^{-1}."""
-    raw = exact_middle_catalecticant(coefficients)
-    matrix = tuple(tuple(_q(value) for value in row) for row in raw)
+    matrix = _normalized_middle_catalecticant(coefficients)
     inverse = _inverse(matrix)
     inertia = exact_symmetric_inertia(matrix)
     return matrix, inverse, inertia
@@ -133,8 +144,8 @@ def signed_catalecticant_completion(
     """
     if len(negative_forms) != len(negative_weights):
         raise ValueError("Provide one positive weight per negative linear form.")
-    raw = exact_middle_catalecticant(coefficients)
-    matrix = [[_q(value) for value in row] for row in raw]
+    normalized = _normalized_middle_catalecticant(coefficients)
+    matrix = [[_q(value) for value in row] for row in normalized]
     updates = []
     for form, raw_weight in zip(negative_forms, negative_weights):
         weight = _q(raw_weight)
@@ -207,8 +218,8 @@ def line_product_restriction(
     r, s, t = (_q(value) for value in line)
     if r == s == t == 0:
         raise ValueError("The zero vector does not define a projective line.")
-    raw = exact_middle_catalecticant(coefficients)
-    m = [[_q(value) for value in row] for row in raw]
+    normalized = _normalized_middle_catalecticant(coefficients)
+    m = [[_q(value) for value in row] for row in normalized]
     # 6x3 columns are xL, yL, zL in (x^2,y^2,z^2,xy,xz,yz).
     R = [
         [r, 0, 0],

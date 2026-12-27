@@ -71,7 +71,8 @@ class QuarticRealGeometryAuditTests(unittest.TestCase):
             report["line_z_equals_zero"]["distinct_real_projective_intersections"],
             4,
         )
-        self.assertFalse(report["rank_eight_lower_bound_from_these_invariants"])
+        self.assertFalse(report["rank_eight_candidate"])
+        self.assertEqual(report["exact_real_waring_rank"], 7)
 
     def test_bbo_example_4_10_signature_control(self):
         inertia = exact_symmetric_inertia(
