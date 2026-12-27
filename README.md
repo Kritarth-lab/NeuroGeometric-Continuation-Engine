@@ -118,3 +118,7 @@ it does not establish minimality.
 
 ## Acknowledgments
 Code implementation and boilerplate structuring were assisted by AI tooling; all architectural synthesis, experimental design, benchmark runs, and mathematical verification were conducted by the author.
+
+### Exact ternary-quartic real-geometry audit
+
+The research branch now includes an exact-rational audit of BBO Example 4.6, including a seven-term rational real Waring decomposition, exact catalecticant inertia, and exact Sturm root counts for the coordinate-line restrictions. See [the audit report](RANK8_RESEARCH_AUDIT_2026-12-27.md) and [the executable audit](quartic_real_geometry_audit.py). This certifies a known rank-seven control; it is not a rank-eight discovery.
