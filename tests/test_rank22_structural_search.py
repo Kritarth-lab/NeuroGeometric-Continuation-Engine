@@ -3,12 +3,8 @@ import torch
 
 from rank22_exact_benchmark import laderman_23_factors
 from rank22_structural_search import (
-    complete_and_score,
-    make_initializations,
-    pack_uv,
-    structural_residual,
-    unpack_uv,
-    optimize_start,
+    complete_and_score, make_initializations, pack_uv, structural_residual,
+    unpack_uv, optimize_start,
 )
 
 
@@ -18,17 +14,17 @@ class Rank22StructuralSearchTests(unittest.TestCase):
         u = torch.randn(9, 22, dtype=torch.float64)
         v = torch.randn(9, 22, dtype=torch.float64)
         un, vn = unpack_uv(pack_uv(u, v))
-        self.assertTrue(torch.allclose(torch.linalg.vector_norm(un, dim=0), torch.ones(22, dtype=torch.float64)))
-        self.assertTrue(torch.allclose(torch.linalg.vector_norm(vn, dim=0), torch.ones(22, dtype=torch.float64)))
+        ones = torch.ones(22, dtype=torch.float64)
+        self.assertTrue(torch.allclose(torch.linalg.vector_norm(un, dim=0), ones))
+        self.assertTrue(torch.allclose(torch.linalg.vector_norm(vn, dim=0), ones))
 
     def test_residual_shape_and_gradients(self):
         torch.manual_seed(42)
-        x = pack_uv(torch.randn(9, 22, dtype=torch.float64), torch.randr(9, 22, dtype=torch.float64))
+        x = pack_uv(torch.randn(9, 22, dtype=torch.float64), torch.randn(9, 22, dtype=torch.float64))
         x.requires_grad_(True)
         r = structural_residual(x, relative_ridge=1e-3)
         self.assertEqual(tuple(r.shape), (10,))
-        loss = 0.5 * torch.dot(r, r)
-        loss.backward()
+        (0.5 * torch.dot(r, r)).backward()
         self.assertTrue(torch.isfinite(x.grad).all())
         self.assertGreater(float(torch.linalg.vector_norm(x.grad)), 0.0)
 
@@ -44,10 +40,7 @@ class Rank22StructuralSearchTests(unittest.TestCase):
         torch.manual_seed(43)
         u = torch.randn(9, 22, dtype=torch.float64)
         v = torch.randn(9, 22, dtype=torch.float64)
-        report = optimize_start(
-            "unit_smoke", pack_uv(u, v), steps_per_stage=1,
-            ridge_schedule=(1e-3,),
-        )
+        report = optimize_start("unit_smoke", pack_uv(u, v), steps_per_stage=1, ridge_schedule=(1e-3,))
         self.assertGreaterEqual(report["jacobian_evaluations"], 1)
         self.assertTrue(torch.isfinite(torch.tensor(report["structural_residual_norm"])))
         self.assertIs(report["completion"]["rank22_candidate_found"], False)
