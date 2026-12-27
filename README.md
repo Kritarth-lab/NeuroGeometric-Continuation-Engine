@@ -130,3 +130,17 @@ The research branch now includes an exact-rational audit of BBO Example 4.6, inc
 
 
 The module also computes the sextic \(D_f(L)=\det(M(f)|_{L\cdot R_1})\), where \(L\) is a real projective line. For catalecticant inertia \((5,1)\), \(D_f(L)>0\) exactly when the restriction is positive definite. An exact SOS checker can verify proposed Gram certificates for the anti-polar quartic \(q_f\) and the sextic \(-D_f\). These provide a sufficient, globally checkable route to rank at least eight; no target satisfying the full conditions has yet been found.
+
+
+## Exact 3x3 matrix-multiplication tensor benchmark (ER-22 foundation)
+
+The research branch now includes `rank22_exact_benchmark.py`, an exact 729-coefficient verifier with Laderman's 23-term integer decomposition as a positive control. It also implements the exact negative-space equations `Z W^T = 0` and `P W^T = I_9`. The accompanying derivation in [ER22_PHASE1_AUDIT.md](ER22_PHASE1_AUDIT.md) proves that, for fixed first and second factor matrices, completing the third factor is possible exactly when `rank(P restricted to ker(Z)) = 9`; in particular, any 22-term decomposition must satisfy `rank(Z) <= 13`.
+
+Run the focused tests with:
+
+```bash
+python -m unittest tests.test_rank22_exact_benchmark -v
+python rank22_exact_benchmark.py
+```
+
+This is a verified 23-term control and structural criterion, **not a Rank-22 candidate or a proof that Rank 22 exists**. The ER-22 V1/V2 source-level reproduction remains incomplete until their original scripts and saved factor snapshots are recovered.
