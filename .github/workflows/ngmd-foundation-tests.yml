@@ -26,6 +26,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Run exact 3x3 matrix multiplication tensor control
         run: python rank22_exact_benchmark.py > /tmp/ngmd-rank22-exact-control.json
+      - name: Run ER-22 structural LM scout
+        run: python rank22_structural_search.py --random-seeds 22001 --laderman-deletions 0 --steps-per-stage 1 --ridge-schedule 0.01 0.001 0.0001 --output /tmp/ngmd-rank22-structural-scout.json
       - name: Run matched-start benchmark pilot
         run: python benchmark_fair.py --seeds 25 --steps 150 --output /tmp/ngmd-benchmark-pilot.json
       - name: Run hyperbolic quartic rank-7 lower-bound search
@@ -46,6 +48,7 @@ jobs:
           name: ngmd-v4-research-pilots
           path: |
             /tmp/ngmd-rank22-exact-control.json
+            /tmp/ngmd-rank22-structural-scout.json
             /tmp/ngmd-benchmark-pilot.json
             /tmp/ngmd-quartic-rank7-pilot.json
             /tmp/ngmd-quartic-rank7-pilot.pt
