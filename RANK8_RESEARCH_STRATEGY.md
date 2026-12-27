@@ -171,3 +171,14 @@ Use one of these statuses in reports and public material:
 
 Until both final certificates exist, the project should describe its outcome as a numerical
 search result, not as a solution of the open problem.
+
+## Exact real-geometry audit (27 December 2026)
+
+The new \`quartic_real_geometry_audit.py\` adds exact rational inertia and Sturm checks and an explicit rational seven-term identity for BBO Example 4.6. The exact identity, together with BBO's lower-bound argument, certifies that this specific quartic has real Waring rank exactly seven.
+
+The audit also checks two earlier candidate assumptions:
+
+- The Scorza quartic \(x^4+y^4+z^4-5(x^2y^2+x^2z^2+y^2z^2)\) has exact middle-catalecticant signature \((2,4)\), not \((5,1)\). Its lack of a real polar center for the rank-three cubic projection method does not prove rank at least eight.
+- In the printed coordinates of BBO Example 4.6, exact substitution gives two real projective intersections for \(y=0\), whereas \(z=0\) gives four. The printed line label appears to be a typo; \(z=0\) supplies the line required for the published lower-bound argument.
+
+See [RANK8_RESEARCH_AUDIT_2026-12-27.md](RANK8_RESEARCH_AUDIT_2026-12-27.md) for the exact decomposition, exact arithmetic details and revised search direction. The next route is non-hyperbolic signature-\((5,1)\) quartics and real apolarity, rather than further blind sampling of the same hyperbolic determinantal family.
