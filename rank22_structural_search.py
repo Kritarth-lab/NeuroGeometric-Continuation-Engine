@@ -168,7 +168,7 @@ def main():
                         min_mu=a.min_surjectivity_ratio,device=a.device)
     encoded = json.dumps(report,indent=2)
     if a.output:
-        a.output.write_text(encoded+"\\n",encoding="utf-8")
+        a.output.write_text(encoded,encoding="utf-8")
     print(encoded)
 
 
