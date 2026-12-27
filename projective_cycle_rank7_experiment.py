@@ -57,8 +57,17 @@ def _quartic_vector(mapping: Mapping[Tuple[int, int, int], int]) -> List[int]:
     return [int(mapping.get(exponent, 0)) for exponent in TERNARY_QUARTIC_EXPONENTS]
 
 
-def _frame_record(frame: Sequence[Sequence[int]]) -> List[List[int]]:
-    return [[int(value) for value in row] for row in frame]
+def _json_safe(value):
+    """Convert exact arithmetic containers to JSON without losing rational values."""
+    if isinstance(value, Fraction):
+        return str(value)
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return repr(value)
 
 
 def _summarize_exact_control() -> Dict[str, object]:
@@ -90,9 +99,9 @@ def _run_scouts(
         coefficients, bound=bound, max_frames=max_frames
     )
     return {
-        "identity_frame": identity,
-        "rational_shear_frame": shear,
-        "small_integer_frame_scan": bounded_scan,
+        "identity_frame": _json_safe(identity),
+        "rational_shear_frame": _json_safe(shear),
+        "small_integer_frame_scan": _json_safe(bounded_scan),
     }
 
 
