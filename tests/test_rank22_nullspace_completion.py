@@ -1,9 +1,10 @@
 import unittest
 import torch
 
-from rank22_exact_benchmark import build_ZP_exact, laderman_23_factors, verify_ZP_completion
+from rank22_exact_benchmark import build_ZP_exact, laderman_23_factors, target_tensor, verify_ZP_completion
 from rank22_nullspace_completion import (
-    complete_third_factor, full_nullspace_geometry, smooth_completion_objective,
+    build_ZP_torch, complete_third_factor, factor_completion_objective,
+    full_nullspace_geometry, smooth_completion_objective,
 )
 
 
@@ -91,8 +92,7 @@ class FullNullspaceCompletionTests(unittest.TestCase):
         p = torch.randn(9, 22, dtype=torch.float64)
         scales = torch.exp(torch.randn(22, dtype=torch.float64))
         scales[::2] *= -1.0
-        a = smooth_completion_objective(z, p)
-        b = smooth_completion_objective(z * scales, p * scales)
+        a, b = smooth_completion_objective(z, p), smooth_completion_objective(z*scales, p*scales)
         self.assertAlmostEqual(float(a["rank_tail_energy"]), float(b["rank_tail_energy"]), places=9)
         self.assertAlmostEqual(float(a["surjectivity_ratio"]), float(b["surjectivity_ratio"]), places=8)
 
@@ -100,7 +100,7 @@ class FullNullspaceCompletionTests(unittest.TestCase):
         z, p = self._example(12, 10)
         scales = torch.linspace(0.2, 4.0, 22, dtype=torch.float64)
         scales[::2] *= -1.0
-        r = full_nullspace_geometry(z * scales, p * scales)
+        r = full_nullspace_geometry(z*scales, p*scales)
         self.assertTrue(r["surjective"])
         self.assertLess(float(r["ZQ_residual"]), 1e-9)
         self.assertLess(float(r["PQ_minus_I_residual"]), 1e-9)
@@ -110,14 +110,49 @@ class FullNullspaceCompletionTests(unittest.TestCase):
         self.assertTrue(verify_ZP_completion(u, v, w)["exact"])
         zz, pp = build_ZP_exact(u, v)
         r = full_nullspace_geometry(
-            torch.tensor(zz, dtype=torch.float64),
-            torch.tensor(pp, dtype=torch.float64),
+            torch.tensor(zz, dtype=torch.float64), torch.tensor(pp, dtype=torch.float64),
             rtol=1e-10, completion_rtol=1e-10,
         )
         self.assertTrue(r["surjective"])
         self.assertGreaterEqual(r["estimated_nullity_Z"], 9)
         self.assertLess(float(r["ZQ_residual"]), 1e-8)
         self.assertLess(float(r["PQ_minus_I_residual"]), 1e-8)
+
+    def test_completed_laderman_control_reconstructs_all_729_entries(self):
+        u, v, _ = laderman_23_factors()
+        zz, pp = build_ZP_exact(u, v)
+        c = full_nullspace_geometry(
+            torch.tensor(zz, dtype=torch.float64), torch.tensor(pp, dtype=torch.float64),
+            rtol=1e-10, completion_rtol=1e-10,
+        )
+        self.assertTrue(c["surjective"])
+        ut, vt, wt = (torch.tensor(x, dtype=torch.float64) for x in (u, v, c["completion_W"]))
+        recon = torch.einsum("ar,br,cr->abc", ut, vt, wt)
+        target = torch.tensor(target_tensor(), dtype=torch.float64)
+        self.assertEqual(recon.numel(), 729)
+        self.assertLess(float(torch.linalg.vector_norm(recon-target)), 1e-8)
+
+    def test_torch_ZP_builder_matches_exact_integer_builder(self):
+        u, v, _ = laderman_23_factors()
+        zz, pp = build_ZP_exact(u, v)
+        z, p = build_ZP_torch(
+            torch.tensor(u, dtype=torch.float64), torch.tensor(v, dtype=torch.float64)
+        )
+        self.assertTrue(torch.equal(z, torch.tensor(zz, dtype=torch.float64)))
+        self.assertTrue(torch.equal(p, torch.tensor(pp, dtype=torch.float64)))
+
+    def test_factor_level_objective_backpropagates_to_U_and_V(self):
+        torch.manual_seed(25)
+        u = torch.randn(9, 22, dtype=torch.float64, requires_grad=True)
+        v = torch.randn(9, 22, dtype=torch.float64, requires_grad=True)
+        out = factor_completion_objective(u, v)
+        out["combined_equal_weight_loss"].backward()
+        self.assertEqual(tuple(out["Z"].shape), (72, 22))
+        self.assertEqual(tuple(out["P"].shape), (9, 22))
+        self.assertTrue(torch.isfinite(u.grad).all())
+        self.assertTrue(torch.isfinite(v.grad).all())
+        self.assertGreater(float(torch.linalg.vector_norm(u.grad)), 0.0)
+        self.assertGreater(float(torch.linalg.vector_norm(v.grad)), 0.0)
 
     def test_invalid_shapes_and_nonfinite_values_are_rejected(self):
         with self.assertRaises(ValueError):

@@ -1,102 +1,73 @@
-# ER-22 Phase 2: full-nullspace completion geometry
+# ER-22 Phase 2: full-nullspace completion geometry and differentiable factor bridge
 
 **Date:** 27 December 2026  
 **Branch target:** ngmd-v4-foundation  
-**Status:** dimension-safe replacement component and regression suite committed; GitHub Actions status tracked separately.
+**Status:** dimension-safe completion module, Torch factor bridge, and regression suite committed; CI status tracked separately.
 
-## 1. Why Phase 2 was necessary
+## 1. Exact completion geometry
 
-For fixed first and second factors, the third-factor completion system is
+For fixed first and second factors, the third-factor completion equations are
 
 \[
 ZQ=0,\qquad PQ=I_9,\qquad Q=W^T.
 \]
 
-If the columns of \(N\) span the complete kernel of \(Z\), every column of \(Q\) must lie in that kernel. A completion exists exactly when
+If \(N\) spans the complete kernel of \(Z\), a completion exists exactly when
 
 \[
 \operatorname{rank}(PN)=9.
 \]
 
-The previous V3 training objective selected only the last nine right-singular vectors. This represents the whole kernel only when \(\dim\ker Z=9\), i.e. \(\operatorname{rank}Z=13\) for 22 columns. If \(\operatorname{rank}Z<13\), the kernel has more than nine dimensions, and an arbitrary nine-dimensional slice can miss directions required for surjectivity.
+For 22 terms, nullity at least nine is equivalent to rank(Z) at most 13. Tail-13 collapse is necessary but not sufficient: the restricted map P|ker(Z) must also be onto.
 
-## 2. Basis-independent completion and solution
+The prior V3 objective selected only the last nine right-singular vectors. This represents the whole kernel only when nullity is exactly nine. When nullity is larger, an arbitrary nine-dimensional slice can miss directions needed for surjectivity.
 
-Let \(N\in\mathbb R^{22\times k}\) have orthonormal columns spanning the complete kernel and set
+## 2. Per-term gauge balancing
 
-\[
-A=PN\in\mathbb R^{9\times k}.
-\]
+Each term permits an independent nonzero shared rescaling of its Z and P columns, with the inverse scaling absorbed into the corresponding row of Q. The module normalizes each joint column [Z[:,s];P[:,s]] to unit norm (leaving an exactly zero joint column unchanged). Under arbitrary nonzero term rescaling, the balanced columns change at most by signs, so the geometry and smooth surrogate do not depend on this redundant gauge.
 
-A completion exists iff \(k\ge9\) and \(A\) has full row rank. Equivalently,
+The minimum-norm right inverse is computed in balanced coordinates and then mapped back. The mapped result is a valid completion in original coordinates; it is not necessarily the minimum-norm completion in the original unbalanced coordinates.
 
-\[
-G=AA^T=P\Pi_{\ker Z}P^T\succ0,\qquad \Pi_{\ker Z}=NN^T.
-\]
+## 3. Smooth surrogate
 
-When this holds, a minimum-norm right inverse in the selected coordinate gauge gives
-
-\[
-Q=NA^+,
-\]
-
-so \(ZQ=0\) and \(PQ=AA^+=I_9\). The implementation uses an SVD-based pseudoinverse.
-
-For 22 columns, \(k\ge9\) implies \(\operatorname{rank}Z\le13\). Tail-13 collapse is necessary, but not sufficient: output surjectivity is also required.
-
-## 3. Per-term gauge normalization
-
-Each term admits an independent nonzero rescaling of its shared \(Z\)- and \(P\)-columns, with the matching inverse rescaling absorbed into the corresponding row of \(Q\).
-
-The module forms joint column norms
-
-\[
-\eta_s=\left\|\begin{bmatrix}Z_{:,s}\\P_{:,s}\end{bmatrix}\right\|_2
-\]
-
-and analyzes balanced matrices
-
-\[
-Z_b=ZD,\qquad P_b=PD,\qquad D=\operatorname{diag}(\eta_s^{-1}),
-\]
-
-leaving an exactly zero joint column unchanged. Under arbitrary nonzero per-term rescaling, the balanced columns change at most by signs. Thus the nullspace-surjectivity geometry and smooth objective are invariant to this redundant term gauge. If \(Q_b\) is a completion in balanced coordinates, the original-coordinate completion is \(Q=DQ_b\).
-
-The minimum-norm claim applies to the balanced coordinates; after mapping back, the result is a valid completion in the original coordinates, not necessarily the minimum-norm completion there.
-
-## 4. Smooth training surrogate
-
-The module uses
+The differentiable whole-kernel filter is
 
 \[
 K_\epsilon=\epsilon(Z_b^TZ_b+\epsilon I)^{-1},
 \qquad \epsilon=\rho\,\sigma_{\max}(Z_b)^2.
 \]
 
-For fixed rank and as \(\rho\to0^+\), this approaches the orthogonal projector onto \(\ker Z_b\). It acts on the whole column space rather than selecting a fixed number of singular vectors.
+As \(\rho\to0^+\) for fixed rank, this approaches the orthogonal projector onto the full kernel. The surrogate combines a normalized singular-value tail energy (target rank 13) with a scale-free output-surjectivity ratio. The ridge leaks through nonzero singular directions, so this is a training signal, not an exact rank certificate. Exact candidates must pass the 729-entry verifier.
 
-The module reports normalized tail energy after the target rank and a scale-free output-surjectivity ratio
+## 4. Differentiable U,V to Z,P bridge
 
-\[
-\mu=\frac{\lambda_{\min}(P_bK_\epsilon P_b^T)}
-{\operatorname{tr}(P_bK_\epsilon P_b^T)/9}.
-\]
+The new Torch builder creates the same 72-by-r Z matrix and 9-by-r P matrix as the exact integer builder, using the same row ordering and path contrasts. The operations remain differentiable with respect to trainable U and V.
 
-Both are invariant under independent nonzero shared column scalings of \((Z,P)\). An equal-weight sum is provided only for experimentation, not as a calibrated production loss. The ridge leaks softly through nonzero singular directions; low surrogate loss is not an exact rank or surjectivity certificate.
+The factor-level API now consists of:
+- build_ZP_torch(U,V): construct Z and P from real 9-by-r factors;
+- factor_completion_objective(U,V): return Z, P, the rank-tail loss, and whole-kernel surjectivity loss;
+- full_nullspace_geometry(Z,P): compute the complete numerical kernel and explicit W completion when feasible.
 
-## 5. Implementation and tests
+This recreates the differentiable factor-to-(Z,P) path missing from the public V3 source. It is a tested bridge, not yet connected to the main solve_real_tensor LM loop.
 
-rank22_nullspace_completion.py provides complete-nullspace analysis, explicit third-factor completion, and a differentiable rank-tail/whole-kernel surrogate. It rejects complex and non-finite inputs, validates dimensions, reports numerical rank tolerances, and maps balanced-coordinate completions back to the original term gauge.
+## 5. Regression suite and controls
 
-The 11 tests cover rank-13/nullity-9 completion, rank-12/nullity-10 completion, a counterexample to arbitrary nine-dimensional slicing, nullity below nine, deficient restricted-map rank, gradient propagation, common-scale invariance, independent signed per-term gauge invariance, completion after independent per-term scaling, invalid inputs, and compatibility with the exact Laderman 23-term positive control.
+**14 local tests pass.** They cover:
+- exact rank-13/nullity-9 and rank-12/nullity-10 synthetic completions;
+- a constructed example where an arbitrary nine-dimensional slice fails but the full kernel succeeds;
+- insufficient nullity and deficient output map rank;
+- finite gradients and common-scale invariance;
+- independent signed per-term gauge invariance;
+- exact agreement between Torch and integer Z/P builders;
+- gradients from factor-level loss back to U and V;
+- a full 729-entry numerical reconstruction using W completed from Laderman's exact rank-23 U,V factors.
 
-**Local result:** 11 unit tests passed. The Laderman test checks the exact integer Z/P/W identities and independently constructs a numerical completion from its U,V factors. This remains a rank-23 positive control, not a Rank-22 candidate.
+The Laderman control is not a rank-22 candidate. It shows that the new path reproduces the exact integer Z/P construction and can numerically recover a valid third factor for a known rank-23 decomposition.
 
-## 6. Limitations and next integration step
+## 6. Limitations and next step
 
-- Synthetic (Z,P) tests validate completion geometry but do not constitute a new matrix-multiplication algorithm.
-- The Laderman test is a known rank-23 control, not a Rank-22 discovery.
-- Numerical SVD rank depends on tolerance and conditioning; it is not an exact rank proof.
-- The integrated V3 notebook/objective source was not found in the public branch. This committed module is a tested replacement component, not yet wired into that unavailable V3 training loop.
-- Next, restore the V3 source or recreate the differentiable factor-to-(Z,P) path, integrate this objective, and run a controlled planted-decomposition recovery test before a fresh Rank-22 search.
+- Numerical SVD ranks depend on tolerances and conditioning; they are not exact rank proofs.
+- The factor-level surrogate constrains necessary completion geometry but does not directly minimize the full 729-entry reconstruction residual.
+- The public repository did not contain the original integrated V3 search objective. The new bridge is therefore not yet wired into NGMD's solve_real_tensor LM loop.
+- Next: make a dedicated NGMD search driver using this factor-level objective, first test recovery on planted decompositions, and only then launch a fresh unrestricted real 22-term search.
 - No Rank-22 candidate has been found.

@@ -1,4 +1,4 @@
-"""Dimension-safe completion geometry for real ER-22 tensor searches."""
+"""Dimension-safe completion geometry and differentiable ER-22 factor bridge."""
 from __future__ import annotations
 from typing import Any, Dict, Optional
 import torch
@@ -58,7 +58,7 @@ def full_nullspace_geometry(
 
     In balanced coordinates let N span ker(Z_b), A=P_b N. Completion exists
     iff rank(A)=number of output rows. A minimum-norm completion in balanced
-    coordinates is mapped back to original coordinates before it is returned.
+    coordinates is mapped back to original coordinates before being returned.
     """
     z, p = _validate_pair(Z, P)
     zb, pb, norms = _balance_columns(z, p)
@@ -68,7 +68,8 @@ def full_nullspace_geometry(
     n = vh[zrank:, :].transpose(0, 1).contiguous()
     nullity = n.shape[1]
     a = pb @ n
-    gram = (a @ a.T + (a @ a.T).T) * 0.5
+    gram = a @ a.T
+    gram = (gram + gram.T) * 0.5
     eig = torch.linalg.eigvalsh(gram)
     ass = torch.linalg.svdvals(a)
     if completion_rtol is None:
@@ -101,7 +102,6 @@ def full_nullspace_geometry(
     }
     if surjective:
         eye = torch.eye(p.shape[0], dtype=p.dtype, device=p.device)
-        # Minimum Euclidean norm right inverse in balanced coordinates.
         apinv = torch.linalg.pinv(a, rtol=completion_rtol, atol=completion_atol)
         qb = n @ apinv
         # Zb=ZD and Pb=PD, so Q_original = D Q_balanced.
@@ -127,15 +127,46 @@ def complete_third_factor(
     )
 
 
+def build_ZP_torch(U: Any, V: Any):
+    """Differentiably construct the 72-by-r Z and 9-by-r P from 9-by-r U,V.
+
+    Row-major entry order and path-contrast ordering match
+    rank22_exact_benchmark.build_ZP_exact.
+    """
+    u = _matrix(U, "U")
+    v = _matrix(V, "V", device=u.device, dtype=u.dtype)
+    if u.shape[0] != 9 or v.shape[0] != 9:
+        raise ValueError("U and V must each have exactly 9 rows")
+    if u.shape[1] == 0 or u.shape[1] != v.shape[1]:
+        raise ValueError("U and V must have the same positive number of columns")
+    z_rows, p_rows = [], []
+    for i in range(3):
+        for j in range(3):
+            for k in range(3):
+                if j != k:
+                    for ell in range(3):
+                        z_rows.append(u[3*i+j] * v[3*k+ell])
+    for i in range(3):
+        for ell in range(3):
+            p0 = u[3*i] * v[ell]
+            p1 = u[3*i+1] * v[3+ell]
+            p2 = u[3*i+2] * v[6+ell]
+            z_rows.extend((p0-p1, p0-p2))
+            p_rows.append(p0)
+    Z, P = torch.stack(z_rows), torch.stack(p_rows)
+    if Z.shape[0] != 72 or P.shape[0] != 9:
+        raise RuntimeError("Internal ER-22 Z/P construction produced an invalid shape")
+    return Z, P
+
+
 def smooth_completion_objective(
     Z: Any, P: Any, *, target_rank: int = 13, relative_ridge: float = 1e-6,
 ) -> Dict[str, torch.Tensor]:
     """Differentiable tail-rank and full-kernel surjectivity surrogate.
 
     K_eps=eps*(Z_b.T Z_b+eps I)^(-1) approaches the kernel projector as
-    eps->0. Inputs are joint-column-balanced, making metrics invariant under
-    independent nonzero shared column scalings of (Z,P). This is a surrogate,
-    not an exact rank or surjectivity certificate.
+    eps->0. Joint column balancing makes metrics invariant under arbitrary
+    nonzero shared per-term scalings of (Z,P). This is not an exact certificate.
     """
     z, p = _validate_pair(Z, P)
     z, p, norms = _balance_columns(z, p)
@@ -171,3 +202,14 @@ def smooth_completion_objective(
         "ridge": ridge,
         "joint_column_norms": norms,
     }
+
+
+def factor_completion_objective(
+    U: Any, V: Any, *, target_rank: int = 13, relative_ridge: float = 1e-6,
+) -> Dict[str, Any]:
+    """Connect trainable U,V factors directly to the differentiable ER-22 loss."""
+    Z, P = build_ZP_torch(U, V)
+    metrics = smooth_completion_objective(
+        Z, P, target_rank=target_rank, relative_ridge=relative_ridge
+    )
+    return {"Z": Z, "P": P, **metrics}
